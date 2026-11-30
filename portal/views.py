@@ -420,6 +420,22 @@ def _tell_riswan(request, lead):
     return told
 
 
+def _carry_feasibility(lead, w):
+    """What sales found on the feasibility check goes with the lead to the project (only into empty boxes)."""
+    changed = []
+    if lead.feas_status and not w.feasibility:
+        w.feasibility, w.feasibility_date = lead.feas_status, lead.feas_on
+        changed += ["feasibility", "feasibility_date"]
+    if lead.feas_note and not w.feasibility_note:
+        w.feasibility_note = lead.feas_note
+        changed.append("feasibility_note")
+    if lead.consumer_no and not w.kseb_consumer_no:
+        w.kseb_consumer_no = lead.consumer_no
+        changed.append("kseb_consumer_no")
+    if changed:
+        w.save(update_fields=changed)
+
+
 def _won_to_master(lead):
     """A Won lead without a quotation still goes into master data (Project progress): a project row is made from the lead.
     When the quotation is confirmed later it finds this row by phone / name and links to it, so nobody is added twice."""
@@ -432,11 +448,13 @@ def _won_to_master(lead):
     if found is None:
         found = next((w for w in works if _same(w.name, lead.customer_name)), None)
     if found is not None:
+        _carry_feasibility(lead, found)
         return found, False
     system = dict(Lead.SYSTEM_TYPES).get(lead.system_type, "") if lead.system_type else ""
     w = ProjectWork.objects.create(name=lead.customer_name[:200], name_key=_compact(lead.customer_name), phone=lead.phone or "", location=(lead.area or "")[:150],
                                    map_link=lead.map_link or "", system=system[:40], booking_date=timezone.localdate(),
                                    sales_person=_person(lead.entered_by)[:60] if lead.entered_by_id else "")
+    _carry_feasibility(lead, w)
     return w, True
 
 
@@ -614,6 +632,57 @@ def lead_site(request, pk):
     bills = list(SitePhoto.objects.filter(lead=obj, caption=BILL).values_list("id", flat=True))
     slots = [{"field": f, "label": c, "ids": list(SitePhoto.objects.filter(lead=obj, caption=c).values_list("id", flat=True))} for f, c in SLOT_PHOTOS]
     return render(request, "portal/lead_site.html", {"lead": obj, "fields": fields, "photos": photos, "bills": bills, "slots": slots, "then": then})
+
+
+FEASIBILITY_URL = "https://ekiran.kseb.in/"      # the government site where feasibility is checked; change it with the FEASIBILITY_URL setting on Render
+
+
+def lead_feasibility(request, pk):
+    """Feasibility of a lead: the button to the government site, the details to copy there, and the result noted here."""
+    obj = get_object_or_404(Lead, pk=pk)
+    if not _may_touch(request.user, obj):
+        return redirect("leads")
+    if request.method == "POST":
+        status = request.POST.get("feas_status", "")
+        obj.feas_status = status if status in ("", "ok", "issue") else ""
+        obj.feas_note = request.POST.get("feas_note", "").strip()[:300]
+        obj.consumer_no = request.POST.get("consumer_no", "").strip()[:30]
+        obj.feas_on = timezone.localdate() if obj.feas_status else None
+        obj.save(update_fields=["feas_status", "feas_note", "consumer_no", "feas_on"])
+        label = dict(Lead.FEAS).get(obj.feas_status, "Not checked")
+        _lead_log(obj, request.user, "note", "feasibility: %s%s" % (label, (" - " + obj.feas_note) if obj.feas_note else ""), alert=False)
+        messages.success(request, "Feasibility saved for %s." % obj.customer_name)
+        return redirect("leads")
+    has_bill = SitePhoto.objects.filter(lead=obj, caption=BILL).exists()
+    return render(request, "portal/lead_feasibility.html", {"has_bill": has_bill, "lead": obj, "site_url": os.environ.get("FEASIBILITY_URL", "").strip() or FEASIBILITY_URL,
+                                                             "address": (obj.area or ""), "choices": Lead.FEAS[1:]})
+
+
+def feasibility_list(request):
+    """The Feasibility tile: the government site button, and the leads waiting for a feasibility check / not feasible / feasible."""
+    from . import viewmode
+    from django.db.models import Q
+    head = _is_lead_head(request.user) and not viewmode.mine_mode(request)
+    qs = Lead.objects.filter(lost=False, done=False).select_related("assigned_to", "entered_by").prefetch_related("events")
+    if not head:
+        u = request.user
+        qs = qs.filter(Q(entered_by=u) | Q(assigned_to=u) | Q(assigned_to2=u))
+    now = timezone.now()
+    waiting, issue, ok = [], [], []
+    for l in qs:
+        if any(e.kind == "won" for e in l.events.all()):
+            continue
+        visits = [e.created_at for e in l.events.all() if e.kind in ("visit", "site")]
+        row = {"lead": l, "who": _person(l.assigned_to) if l.assigned_to_id else "", "days": (now - max(visits)).days if visits else None}
+        if l.feas_status == "issue":
+            issue.append(row)
+        elif l.feas_status == "ok":
+            ok.append(row)
+        elif visits:
+            waiting.append(row)
+    waiting.sort(key=lambda r: -(r["days"] or 0))
+    return render(request, "portal/feasibility_list.html", {"waiting": waiting, "issue": issue, "ok": ok, "head": head,
+                                                             "site_url": os.environ.get("FEASIBILITY_URL", "").strip() or FEASIBILITY_URL})
 
 
 def lead_photo(request, pk, photo_id):

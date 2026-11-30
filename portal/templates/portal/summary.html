@@ -37,6 +37,7 @@ details.more summary{cursor:pointer;color:var(--blue);font-size:13px;padding:8px
 <a href="{% url 'task' %}" class="{% if d.tasks_overdue %}r{% else %}g{% endif %}"><b>{{ d.tasks_overdue }}{% if d.trend.tasks_overdue %}<em class="{% if d.trend.tasks_overdue > 0 %}up{% else %}dn{% endif %}">{% if d.trend.tasks_overdue > 0 %}&uarr;{% else %}&darr;{% endif %}{{ d.trend.tasks_overdue|stringformat:"+d"|slice:"1:" }}</em>{% endif %}</b><span>Overdue tasks ({{ d.tasks_old }} over a week)</span></a>
 <div class="{% if d.late_site_n or d.late_quote_n %}o{% else %}g{% endif %}"><b>{{ d.late_site_n|add:d.late_quote_n }}</b><span>Late visits / quotations</span></div>
 <div class="{% if d.wait_n %}o{% else %}g{% endif %}"><b>{{ d.wait_n }}</b><span>Quotes waiting 5+ days</span></div>
+<div class="{% if d.feas_wait_n %}o{% else %}g{% endif %}"><b>{{ d.feas_wait_n }}</b><span>Feasibility not checked ({{ d.feas_issue_n }} not feasible)</span></div>
 <div><b>&#8377;{{ d.pipeline_text }}</b><span>Open pipeline ({{ d.pipeline_n }} quotes)</span></div>
 <div class="g"><b>&#8377;{{ d.won_month_value }}</b><span>Won this month ({{ d.won_month_n }})</span></div>
 </div>
@@ -55,6 +56,11 @@ details.more summary{cursor:pointer;color:var(--blue);font-size:13px;padding:8px
 {% if d.wait %}<div class="bx"><h3>Quotation given, no answer yet</h3>
 {% for x in d.wait|slice:":3" %}<a class="row" href="{% url 'leads' %}#l{{ x.pk }}"><span>{{ x.name }}{% if x.times > 1 %} &times;{{ x.times }}{% endif %}<s>{{ x.who }}{% if x.amt %} &middot; &#8377;{{ x.amt }}{% endif %}</s></span><i>{{ x.days }} days</i></a>{% endfor %}
 {% if d.wait|length > 3 %}<details class="more"><summary>Show all {{ d.wait_n }}</summary>{% for x in d.wait|slice:"3:" %}<a class="row" href="{% url 'leads' %}#l{{ x.pk }}"><span>{{ x.name }}<s>{{ x.who }}{% if x.amt %} &middot; &#8377;{{ x.amt }}{% endif %}</s></span><i>{{ x.days }} days</i></a>{% endfor %}</details>{% endif %}</div>{% endif %}
+
+{% if d.feas_wait or d.feas_issue %}<div class="bx"><h3>Feasibility</h3>
+{% for x in d.feas_wait|slice:":4" %}<a class="row" href="{% url 'lead_feasibility' x.pk %}"><span>{{ x.name }}{% if x.times > 1 %} &times;{{ x.times }}{% endif %}<s>{{ x.who }}</s></span><i>visited {{ x.days }} days ago<br>not checked</i></a>{% endfor %}
+{% for x in d.feas_issue|slice:":4" %}<a class="row" href="{% url 'lead_feasibility' x.pk %}"><span>{{ x.name }}<s>{{ x.who }}{% if x.note %} &middot; {{ x.note|truncatechars:40 }}{% endif %}</s></span><i style="color:#b02f2f">not feasible</i></a>{% endfor %}
+{% if d.feas_wait|length > 4 %}<details class="more"><summary>Show all {{ d.feas_wait_n }} waiting</summary>{% for x in d.feas_wait|slice:"4:" %}<a class="row" href="{% url 'lead_feasibility' x.pk %}"><span>{{ x.name }}<s>{{ x.who }}</s></span><i>{{ x.days }} days</i></a>{% endfor %}</details>{% endif %}</div>{% endif %}
 
 {% if d.stale %}<div class="bx"><h3>No follow-up for a week or more ({{ d.stale_n }})</h3>
 {% for x in d.stale|slice:":3" %}<a class="row" href="{% url 'leads' %}#l{{ x.pk }}"><span><span class="dot {{ x.pri }}"></span>{{ x.name }}{% if x.times > 1 %} &times;{{ x.times }}{% endif %}<s>{{ x.who }}</s></span><i>{{ x.days }} days</i></a>{% endfor %}

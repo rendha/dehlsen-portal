@@ -147,7 +147,7 @@ def lead_bill(request, pk):
     rows = [{"label": label, "value": str(data.get(key))} for key, label in BILL_LABELS if data.get(key) not in (None, "", "null")]
     if not rows:
         return JsonResponse({"error": "Nothing could be read from this photo."})
-    return JsonResponse({"rows": rows, "note": "Bill: " + "; ".join("%s %s" % (r["label"], r["value"]) for r in rows)[:290]})
+    return JsonResponse({"consumer_number": str(data.get("consumer_number") or "").strip(), "rows": rows, "note": "Bill: " + "; ".join("%s %s" % (r["label"], r["value"]) for r in rows)[:290]})
 
 
 # ---------------------------------------------------------------- directors: ask the portal

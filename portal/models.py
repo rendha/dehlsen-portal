@@ -178,6 +178,11 @@ class Lead(models.Model):
     site_visit_by = models.DateField("site visit by", null=True, blank=True, help_text="The date the site visit must be done by (optional)")
     quotation_by = models.DateField("quotation by", null=True, blank=True, help_text="The date the quotation must be given by (optional)")
     lead_no = models.CharField("lead ID", max_length=20, blank=True, db_index=True, help_text="Filled automatically, e.g. L26-27/0012")
+    FEAS = [("", "Not checked"), ("ok", "Feasible"), ("issue", "Not feasible / problem")]
+    feas_status = models.CharField("feasibility", max_length=10, choices=FEAS, blank=True, default="")
+    feas_note = models.CharField("feasibility note", max_length=300, blank=True)
+    feas_on = models.DateField("feasibility checked on", null=True, blank=True)
+    consumer_no = models.CharField("KSEB consumer number", max_length=30, blank=True)
     bda_name = models.CharField("BDA (business development associate)", max_length=120, blank=True, help_text="Filled when the lead came through a BDA: the quotation is then made 'for' this name")
     won_amount = models.DecimalField("won for (Rs)", max_digits=12, decimal_places=2, null=True, blank=True, help_text="What the customer finally agreed to pay; below the quotation = a discount")
 

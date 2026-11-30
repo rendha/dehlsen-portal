@@ -1,0 +1,25 @@
+{% extends "portal/base.html" %}
+{% block title %}Feasibility · Dehlsen Energy{% endblock %}
+{% block head %}<style>
+.go{display:block;text-align:center;background:var(--blue);color:#fff;border-radius:12px;padding:14px;font-weight:700;text-decoration:none;font-size:16px;margin-bottom:12px}
+.fl h3{margin:16px 2px 8px;font-size:15px}
+.fr{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px;text-decoration:none;color:inherit;box-shadow:0 2px 10px rgba(30,50,80,.07);border-left:5px solid var(--blue)}
+.fr small{display:block;color:var(--mut);font-size:12px}.fr i{font-style:normal;font-size:12.5px;color:var(--mut);text-align:right}
+.fr.w{border-color:#e08a1e}.fr.x{border-color:#d64545}.fr.g{border-color:#2e9e5b}
+.cnt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}.cnt div{background:var(--card);border-radius:12px;padding:10px;text-align:center;box-shadow:0 2px 10px rgba(30,50,80,.07)}.cnt b{display:block;font-size:22px}.cnt span{font-size:12px;color:var(--mut)}
+</style>{% endblock %}
+{% block body %}<div class="app fl">
+<div class="top"><div><h1>Feasibility</h1><small>{% if head %}Everybody's leads{% else %}Your leads{% endif %}</small></div><a class="pill" href="{% url 'sales_home' %}">&lsaquo; Sales</a></div>
+<a class="go" href="{{ site_url }}" target="_blank" rel="noopener">Open the government site &#8599;</a>
+<div class="cnt"><div><b>{{ waiting|length }}</b><span>To check</span></div><div><b>{{ issue|length }}</b><span>Not feasible</span></div><div><b>{{ ok|length }}</b><span>Feasible</span></div></div>
+
+<h3>Visited, feasibility not checked yet</h3>
+{% for r in waiting %}<a class="fr w" href="{% url 'lead_feasibility' r.lead.id %}"><span>{{ r.lead.customer_name }}<small>{{ r.lead.area }}{% if r.who %} &middot; {{ r.who }}{% endif %}</small></span><i>visited {{ r.days }} day{{ r.days|pluralize }} ago<br>Check &rsaquo;</i></a>
+{% empty %}<p style="color:var(--mut);font-size:14px;margin:4px 2px">Nothing waiting.</p>{% endfor %}
+
+{% if issue %}<h3>Not feasible</h3>
+{% for r in issue %}<a class="fr x" href="{% url 'lead_feasibility' r.lead.id %}"><span>{{ r.lead.customer_name }}<small>{{ r.lead.feas_note|default:r.lead.area }}{% if r.who %} &middot; {{ r.who }}{% endif %}</small></span><i>{{ r.lead.feas_on|date:"j M" }}</i></a>{% endfor %}{% endif %}
+
+{% if ok %}<h3>Feasible</h3>
+{% for r in ok %}<a class="fr g" href="{% url 'lead_feasibility' r.lead.id %}"><span>{{ r.lead.customer_name }}<small>{{ r.lead.area }}{% if r.who %} &middot; {{ r.who }}{% endif %}{% if r.lead.consumer_no %} &middot; {{ r.lead.consumer_no }}{% endif %}</small></span><i>{{ r.lead.feas_on|date:"j M" }}</i></a>{% endfor %}{% endif %}
+</div>{% endblock %}

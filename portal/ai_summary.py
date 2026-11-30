@@ -83,6 +83,20 @@ def collect(days=1):
     for x in stale[:6]:
         out.append("  - %s (%s), %d days, with %s" % (x["name"], x["pri"], x["days"], x["who"]))
 
+    def _visited(l):
+        return any(e.kind in ("visit", "site") for e in l.events.all())
+    fw = [dict(pk=l.pk, name=l.customer_name, who=_name(l.assigned_to), days=(now - max(e.created_at for e in l.events.all() if e.kind in ("visit", "site"))).days)
+          for l in leads if not l.feas_status and _visited(l)]
+    fw = _group(fw)
+    fw.sort(key=lambda x: -x["days"])
+    fi = _group([dict(pk=l.pk, name=l.customer_name, who=_name(l.assigned_to), note=l.feas_note, days=0) for l in leads if l.feas_status == "issue"])
+    D.update(feas_wait_n=len(fw), feas_wait=fw[:12], feas_issue_n=len(fi), feas_issue=fi[:12], feas_ok_n=sum(1 for l in leads if l.feas_status == "ok"))
+    out.append("Feasibility: %d leads visited but feasibility not checked yet, %d not feasible, %d feasible" % (len(fw), len(fi), D["feas_ok_n"]))
+    for x in fw[:5]:
+        out.append("  - waiting: %s, visited %d days ago, with %s" % (x["name"], x["days"], x["who"]))
+    for x in fi[:5]:
+        out.append("  - not feasible: %s%s" % (x["name"], (" (" + x["note"] + ")") if x["note"] else ""))
+
     wait = []
     for l in leads:
         qe = [e.created_at for e in l.events.all() if e.kind == "quoted"]
@@ -226,6 +240,8 @@ def fallback(D):
     L = []
     if D["late_site_n"] or D["late_quote_n"]:
         L.append("- %d site visit(s) and %d quotation(s) are late." % (D["late_site_n"], D["late_quote_n"]))
+    if D["feas_wait_n"]:
+        L.append("- %d lead(s) are visited but feasibility is not checked yet." % D["feas_wait_n"])
     if D["wait_n"]:
         L.append("- %d quotation(s) have waited 5+ days for the customer's answer." % D["wait_n"])
     if D["tasks_overdue"]:
