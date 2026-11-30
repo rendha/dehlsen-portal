@@ -207,7 +207,7 @@ def _chat(request):
     people = ", ".join(views._person(u) for u in User.objects.filter(is_active=True).order_by("first_name", "username"))
     system = CHAT_SYSTEM % {"who": views._person(request.user), "scope": "every lead and task in the company" if see_all else "only the leads he entered or was given, and only his own tasks"}
     data_text = ai_summary.leads_snapshot(user=request.user, own_only=not see_all)
-    data, error = ai.ask_json(system, "People list: %s\n\nPortal data:\n%s\n\nConversation so far:\n%s" % (people, data_text, "\n".join(msgs)), max_tokens=900, timeout=60, plain_ok=True)
+    data, error = ai.ask_json(system, "People list: %s\n\nPortal data:\n%s\n\nConversation so far:\n%s" % (people, data_text, "\n".join(msgs)), max_tokens=1500, timeout=60, plain_ok=True)
     if error:
         return JsonResponse({"error": error})
     _CHAT_COUNT[key] = _CHAT_COUNT.get(key, 0) + 1

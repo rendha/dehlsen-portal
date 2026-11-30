@@ -74,7 +74,14 @@ def ask_json(system, user, max_tokens=600, timeout=40, images=None, plain_ok=Fal
     try:
         return json.loads(text[text.index("{"):text.rindex("}") + 1]), ""
     except Exception:
-        if plain_ok and text.strip():                 # the bot answered in plain words instead of JSON: show them as the reply
+        if plain_ok and text.strip():                 # cut-off or plain answer: show the reply text, never raw JSON
+            import re
+            m = re.search(r'"reply"\s*:\s*"((?:[^"\\]|\\.)*)', text, re.S)
+            if m:
+                try:
+                    return {"reply": json.loads('"' + m.group(1) + '"')}, ""
+                except Exception:
+                    return {"reply": m.group(1).replace('\\n', "\n").replace('\\"', '"')}, ""
             return {"reply": text.strip()}, ""
         log.warning("Claude answer was not JSON: %r", text[:300])
         return {}, "The answer could not be read. Please try again."

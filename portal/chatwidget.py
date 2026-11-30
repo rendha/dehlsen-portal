@@ -72,7 +72,7 @@ _JS = """<script>
     log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
   }
   function go() {
-    var t = inp.value.trim(); if (!t || busy) { return; }
+    var t = inp.value.trim().replace(/([0-9]+(?:[.][0-9]+)?) *(?:kgs?|kilograms?)(?![a-z])/gi, "$1 kW"); if (!t || busy) { return; }   // phone dictation hears "kilowatt" as "kg"
     busy = true; inp.value = ""; add(t, "cw-u"); hist.push({ role: "user", content: t });
     var ch = document.getElementById("cw-chips"); if (ch) { ch.remove(); }
     var wait = add("", "cw-a"); wait.innerHTML = '<span class="cw-dots"><span></span><span></span><span></span></span>';
