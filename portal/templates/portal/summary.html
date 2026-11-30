@@ -1,16 +1,87 @@
 {% extends "portal/base.html" %}
-{% block title %}Daily summary · Dehlsen Energy{% endblock %}
+{% block title %}{% if s.data.days == 7 %}Weekly{% else %}Daily{% endif %} summary · Dehlsen Energy{% endblock %}
 {% block head %}<style>
-.sum{white-space:pre-line;line-height:1.55;font-size:15px}
-details.f{margin-top:12px}details.f summary{cursor:pointer;color:var(--blue);font-size:13px}
-details.f pre{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;background:#f4f7fb;border-radius:10px;padding:10px;color:#1d2733}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:4px;margin-bottom:12px;box-shadow:0 2px 10px rgba(30,50,80,.07)}
+.seg a{flex:1;text-align:center;padding:8px;border-radius:9px;text-decoration:none;color:var(--mut);font-weight:700;font-size:14px}
+.seg a.on{background:var(--blue);color:#fff}
+.kp{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+.kp a,.kp div{display:block;text-decoration:none;color:inherit;background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:0 2px 10px rgba(30,50,80,.07);border-left:5px solid var(--blue)}
+.kp b{display:block;font-size:26px;line-height:1.1}.kp span{font-size:12.5px;color:var(--mut)}
+.kp em{font-style:normal;font-size:12px;font-weight:700;margin-left:6px}
+.up{color:#d64545}.dn{color:#2e9e5b}
+.kp .r{border-color:#d64545}.kp .o{border-color:#e08a1e}.kp .g{border-color:#2e9e5b}
+.bx{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(30,50,80,.07)}
+.bx h3{margin:0 0 8px;font-size:15px}
+.ai{border-top:4px solid #7b4fd1}
+.ai p{margin:0 0 6px;line-height:1.5}
+.ai small{display:block;color:var(--mut);margin-top:8px;font-size:12px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(128,140,160,.2);font-size:14px;color:inherit;text-decoration:none}
+.bx h3+.row,.bx h3+a.row{border-top:0}
+.row i{font-style:normal;color:var(--mut);font-size:12.5px;text-align:right}
+.row s{text-decoration:none;color:var(--mut);font-size:12px;display:block}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.hot{background:#d64545}.medium{background:#e08a1e}.cold{background:#3B73B9}
+.warn{background:rgba(224,138,30,.14);border-radius:10px;padding:8px 10px;font-size:12.5px;margin-bottom:10px}
+details.more summary{cursor:pointer;color:var(--blue);font-size:13px;padding:8px 0 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two div{background:rgba(128,140,160,.1);border-radius:12px;padding:10px;text-align:center}.two b{display:block;font-size:22px}.two span{font-size:12px;color:var(--mut)}
+.pp{width:100%;border-collapse:collapse;font-size:13.5px}.pp th{font-size:11.5px;color:var(--mut);text-align:right;font-weight:600}.pp th:first-child,.pp td:first-child{text-align:left}.pp td{text-align:right;padding:6px 0;border-top:1px solid rgba(128,140,160,.2)}
+.act{display:flex;gap:8px;margin:4px 0 12px}.act a{flex:1;text-align:center;padding:10px;border-radius:12px;text-decoration:none;font-weight:700;font-size:14px;background:#25D366;color:#fff}.act a.b{background:var(--card);color:var(--blue);box-shadow:0 2px 10px rgba(30,50,80,.07)}
 </style>{% endblock %}
-{% block body %}<div class="app">
-<div class="top"><div><h1>Daily summary</h1><small>{{ s.at|date:"j M, H:i" }}</small></div><a class="pill" href="{% url 'sales_home' %}">&lsaquo; Sales</a></div>
-<div class="card">
-{% if s.text %}<div class="sum">{{ s.text }}</div>
-<p style="margin:12px 0 0;color:var(--mut);font-size:12px">Written by Claude ({{ s.model }}) from today's portal numbers. Open the numbers below to check any line.</p>
-{% else %}<p style="margin:0 0 8px"><b>The numbers are ready, but the written summary is not.</b></p>
-<p style="margin:0;color:var(--mut);font-size:13px">{{ s.error }}</p>{% endif %}
-<details class="f"{% if not s.text %} open{% endif %}><summary>The numbers</summary><pre>{{ s.facts }}</pre></details>
-</div></div>{% endblock %}
+{% block body %}{% with d=s.data %}<div class="app">
+<div class="top"><div><h1>{% if d.days == 7 %}Weekly{% else %}Daily{% endif %} summary</h1><small>{{ d.date }} &middot; {{ s.at|date:"H:i" }}</small></div><a class="pill" href="{% url 'sales_home' %}">&lsaquo; Sales</a></div>
+
+<div class="seg"><a href="?" class="{% if d.days != 7 %}on{% endif %}">Today</a><a href="?week=1" class="{% if d.days == 7 %}on{% endif %}">This week</a></div>
+
+<div class="kp">
+<a href="{% url 'leads' %}"><b>{{ d.open }}{% if d.trend.open %}<em class="{% if d.trend.open > 0 %}dn{% else %}up{% endif %}">{% if d.trend.open > 0 %}&uarr;{% else %}&darr;{% endif %}{{ d.trend.open|stringformat:"+d"|slice:"1:" }}</em>{% endif %}</b><span>Open leads ({{ d.hot }} hot)</span></a>
+<a href="{% url 'task' %}" class="{% if d.tasks_overdue %}r{% else %}g{% endif %}"><b>{{ d.tasks_overdue }}{% if d.trend.tasks_overdue %}<em class="{% if d.trend.tasks_overdue > 0 %}up{% else %}dn{% endif %}">{% if d.trend.tasks_overdue > 0 %}&uarr;{% else %}&darr;{% endif %}{{ d.trend.tasks_overdue|stringformat:"+d"|slice:"1:" }}</em>{% endif %}</b><span>Overdue tasks ({{ d.tasks_old }} over a week)</span></a>
+<div class="{% if d.late_site_n or d.late_quote_n %}o{% else %}g{% endif %}"><b>{{ d.late_site_n|add:d.late_quote_n }}</b><span>Late visits / quotations</span></div>
+<div class="{% if d.wait_n %}o{% else %}g{% endif %}"><b>{{ d.wait_n }}</b><span>Quotes waiting 5+ days</span></div>
+<div><b>&#8377;{{ d.pipeline_text }}</b><span>Open pipeline ({{ d.pipeline_n }} quotes)</span></div>
+<div class="g"><b>&#8377;{{ d.won_month_value }}</b><span>Won this month ({{ d.won_month_n }})</span></div>
+</div>
+
+<div class="bx ai"><h3>&#9728; Needs action {% if d.days == 7 %}this week{% else %}today{% endif %}</h3>
+{% if not s.written %}<div class="warn">Claude could not write this today ({{ s.error }}). This is a plain summary from the numbers.</div>{% endif %}
+{% for line in s.text.splitlines %}{% if line|slice:":2" == "- " %}<p>&bull; {{ line|slice:"2:" }}</p>{% elif line.strip %}<p>{{ line }}</p>{% endif %}{% endfor %}
+{% if s.written %}<small>Written by Claude ({{ s.model }}) from the portal's numbers.</small>{% endif %}</div>
+
+<div class="act"><a href="{{ wa }}" target="_blank" rel="noopener">&#128172; Send on WhatsApp</a><a class="b" href="#nums">The numbers</a></div>
+
+{% if d.late_site or d.late_quote %}<div class="bx"><h3>Late</h3>
+{% for x in d.late_site %}<a class="row" href="{% url 'leads' %}#l{{ x.pk }}"><span>{{ x.name }}{% if x.times > 1 %} &times;{{ x.times }}{% endif %}<s>{{ x.who }}</s></span><i>site visit<br>{{ x.text }}</i></a>{% endfor %}
+{% for x in d.late_quote %}<a class="row" href="{% url 'leads' %}#l{{ x.pk }}"><span>{{ x.name }}{% if x.times > 1 %} &times;{{ x.times }}{% endif %}<s>{{ x.who }}</s></span><i>quotation<br>{{ x.text }}</i></a>{% endfor %}</div>{% endif %}
+
+{% if d.wait %}<div class="bx"><h3>Quotation given, no answer yet</h3>
+{% for x in d.wait|slice:":3" %}<a class="row" href="{% url 'leads' %}#l{{ x.pk }}"><span>{{ x.name }}{% if x.times > 1 %} &times;{{ x.times }}{% endif %}<s>{{ x.who }}{% if x.amt %} &middot; &#8377;{{ x.amt }}{% endif %}</s></span><i>{{ x.days }} days</i></a>{% endfor %}
+{% if d.wait|length > 3 %}<details class="more"><summary>Show all {{ d.wait_n }}</summary>{% for x in d.wait|slice:"3:" %}<a class="row" href="{% url 'leads' %}#l{{ x.pk }}"><span>{{ x.name }}<s>{{ x.who }}{% if x.amt %} &middot; &#8377;{{ x.amt }}{% endif %}</s></span><i>{{ x.days }} days</i></a>{% endfor %}</details>{% endif %}</div>{% endif %}
+
+{% if d.stale %}<div class="bx"><h3>No follow-up for a week or more ({{ d.stale_n }})</h3>
+{% for x in d.stale|slice:":3" %}<a class="row" href="{% url 'leads' %}#l{{ x.pk }}"><span><span class="dot {{ x.pri }}"></span>{{ x.name }}{% if x.times > 1 %} &times;{{ x.times }}{% endif %}<s>{{ x.who }}</s></span><i>{{ x.days }} days</i></a>{% endfor %}
+{% if d.stale|length > 3 %}<details class="more"><summary>Show all</summary>{% for x in d.stale|slice:"3:" %}<a class="row" href="{% url 'leads' %}#l{{ x.pk }}"><span><span class="dot {{ x.pri }}"></span>{{ x.name }}<s>{{ x.who }}</s></span><i>{{ x.days }} days</i></a>{% endfor %}</details>{% endif %}</div>{% endif %}
+
+{% if d.tasks_per %}<div class="bx"><h3>Overdue tasks</h3>
+{% for name, n in d.tasks_per %}<div class="row"><span>{{ name }}</span><i>{{ n }}</i></div>{% endfor %}
+{% if d.tasks_top %}<details class="more"><summary>The oldest</summary>{% for x in d.tasks_top %}<a class="row" href="{% url 'task_detail' x.pk %}"><span>{{ x.type }}<s>{{ x.who }}</s></span><i>{{ x.days }} days late</i></a>{% endfor %}</details>{% endif %}</div>{% endif %}
+
+<div class="bx"><h3>{% if d.days == 7 %}This week{% else %}Yesterday{% endif %} <small style="font-weight:400;color:var(--mut)">(before: {% if d.days == 7 %}the week before{% else %}the day before{% endif %})</small></h3>
+<div class="two"><div><b>{{ d.new_n }}</b><span>New leads ({{ d.p_new }})</span></div><div><b>{{ d.quotes_made }}</b><span>Quotations ({{ d.p_quotes }})</span></div><div><b>{{ d.won_n }}</b><span>Won &#8377;{{ d.won_value }} ({{ d.p_won }})</span></div><div><b>{{ d.lost_n }}</b><span>Lost ({{ d.p_lost }})</span></div></div>
+{% if d.won_names %}<p style="margin:8px 0 0;font-size:13px">Won: {{ d.won_names|join:", " }}</p>{% endif %}</div>
+
+{% if d.people %}<div class="bx"><h3>Who did what</h3><table class="pp"><tr><th></th><th>Calls</th><th>Visits</th><th>Quotes</th></tr>{% for r in d.people %}<tr><td>{{ r.0 }}</td><td>{{ r.1 }}</td><td>{{ r.2 }}</td><td>{{ r.3 }}</td></tr>{% endfor %}</table></div>{% endif %}
+
+{% if d.discounts %}<div class="bx"><h3>Discounts on recent wins <small style="font-weight:400;color:var(--mut)">({{ d.discount_n }} of {{ d.won30 }})</small></h3>
+{% for x in d.discounts %}<a class="row" href="{% url 'leads' %}#l{{ x.pk }}"><span>{{ x.name }}</span><i>&#8377;{{ x.amt }} ({{ x.pct }}%)</i></a>{% endfor %}</div>{% endif %}
+
+<div class="bx"><h3>Money</h3>
+<div class="row"><span>Payments still to collect<s>{{ d.pay_n }} customers</s></span><i>&#8377;{{ d.pay_total }}</i></div>
+{% for x in d.pay_top|slice:":3" %}<div class="row"><span>{{ x.name }}</span><i>&#8377;{{ x.amt }}</i></div>{% endfor %}
+<div class="row"><span>Bank loans waiting<s>{{ d.loans_slow|length }} over 30 days</s></span><i>{{ d.loans_n }}</i></div></div>
+
+{% if d.proj_wait or d.commissioned %}<div class="bx"><h3>Projects</h3>
+<div class="row"><span>Commissioned in the last 7 days</span><i>{{ d.commissioned }}</i></div>
+{% for x in d.proj_wait|slice:":4" %}<div class="row"><span>{{ x.name }}<s>{{ x.why|truncatechars:60 }}</s></span><i>held up</i></div>{% endfor %}
+{% if d.proj_wait_n > 4 %}<div class="row"><i>and {{ d.proj_wait_n|add:"-4" }} more</i></div>{% endif %}</div>{% endif %}
+
+<details class="bx" id="nums"><summary style="cursor:pointer;color:var(--blue)">The numbers Claude was given</summary><pre style="white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;margin:8px 0 0">{{ s.facts }}</pre></details>
+</div>{% endwith %}{% endblock %}

@@ -311,6 +311,29 @@ def _project_of_quotation(quotation, lead=None):
         return None
 
 
+def _staff_name(user):
+    if user is None:
+        return ""
+    profile = getattr(user, "portal_profile", None)
+    return (getattr(profile, "sales_name", "") or user.first_name or user.get_username() or "").strip()
+
+
+def _prepared_by(request):
+    """Who prepared the quotation: the person who entered its lead (a BDA lead is quoted 'for' the BDA, but prepared by our staff);
+    without a lead, the person making it."""
+    lead_id = request.POST.get("lead", "")
+    if lead_id.isdigit():
+        try:
+            from portal.models import Lead
+            lead = Lead.objects.select_related("entered_by").filter(pk=int(lead_id)).first()
+            if lead and lead.entered_by_id:
+                return _staff_name(lead.entered_by)[:120]
+        except Exception:
+            pass
+    user = getattr(request, "user", None)
+    return _staff_name(user if getattr(user, "is_authenticated", False) else None)[:120]
+
+
 @transaction.atomic
 def create_quotation(request):
 
@@ -330,12 +353,12 @@ def create_quotation(request):
                 from portal.models import Lead
                 lead = Lead.objects.select_related("entered_by").filter(pk=int(lead_id)).first()
                 if lead:
-                    seller = lead.entered_by        # "Quotation For" = the person who created the lead (not the one it was handed to)
+                    seller = lead.entered_by        # "Quotation For" = the BDA when the lead came through one, else the person who created the lead
                     profile = getattr(seller, "portal_profile", None) if seller else None
                     posted = {"business_name": lead.customer_name, "phone": lead.phone, "location": lead.area,
                               "panel_type": {"dcr": "dcr", "non_dcr": "non_dcr"}.get(lead.dcr_choice, ""),
                               "system_type": {"on_grid": "On-Grid", "off_grid": "Off-Grid", "hybrid": "Hybrid"}.get(lead.system_type, ""),
-                              "customer_name": (getattr(profile, "sales_name", "") or (seller.first_name if seller else "") or (seller.get_username() if seller else ""))}
+                              "customer_name": ((lead.bda_name or "").strip() or getattr(profile, "sales_name", "") or (seller.first_name if seller else "") or (seller.get_username() if seller else ""))}
             except Exception:
                 lead_id = ""
         return render(request, "quotations/create_quotation.html", {"posted": posted, "people_names": _people_names(), "quote_again": source is not None, "lead_id": lead_id, "lead_enabled": _lead_model() is not None})
@@ -393,6 +416,7 @@ def create_quotation(request):
         # customer
         business_name=business_name,
         customer_name=posted["customer_name"],
+        prepared_by=_prepared_by(request),
         phone=posted["phone"],
         email=posted["email"],
         address=posted["address"],
@@ -931,6 +955,7 @@ def dashboard(request):
         "people": stats.people(rows),
         "person_url": _person_url(),
         "show_rates": rates_unlocked(request),
+        "show_team": __import__("quotations.team", fromlist=["allowed"]).allowed(request),
         "unlock_error": "Wrong passkey." if request.GET.get("passkey") == "wrong" else "",
     })
 

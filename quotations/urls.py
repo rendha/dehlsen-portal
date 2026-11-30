@@ -3,7 +3,7 @@ from . import views, addon_views
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.views.generic import TemplateView
-from . import pwa_views, reports
+from . import pwa_views, reports, team
 
 urlpatterns = [
     path("", views.dashboard, name="quotation_dashboard"),
@@ -12,6 +12,7 @@ urlpatterns = [
     path( "quotation/<int:quotation_id>/pdf",views.quotation_pdf,name="quotation_pdf"),
     path("person/", views.person_dashboard, name="person_dashboard"),
     path("report/", reports.daily_report, name="daily_report"),
+    path("team/", team.team_report, name="team_report"),
     path("report/monthly/", reports.monthly_report, name="monthly_report"),
     path("report/weekly/", reports.weekly_report, name="weekly_report"),
     path("hybrid-calculator/", TemplateView.as_view(template_name="quotations/hybrid_calculator.html"), name="hybrid_calculator"),

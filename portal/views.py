@@ -7,6 +7,7 @@ from django.contrib.auth.decorators import login_not_required
 from django.contrib import messages
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
 from django.urls import reverse
@@ -196,6 +197,18 @@ def _attach_stages(items):
         if key:
             by_phone.setdefault(key, []).append(r)
     today = timezone.localdate()
+    amount_of = {}             # quotation id -> its final price (GST included), for the "won for" question and the discount
+    try:
+        from quotations import dashboard_stats as _stats
+        from quotations.models import Quotation as _Q
+        ids = {l.quotation_id for l in items if l.quotation_id}
+        for l in items:
+            ids.update(r["id"] for r in by_phone.get(_digits(l.phone), []))
+        if ids:
+            qs_ = list(_Q.objects.filter(id__in=ids))
+            amount_of = {q.id: _stats.row_value(_stats.rows_of([q])[0]) for q in qs_}
+    except Exception:
+        amount_of = {}
     try:                       # quotation id -> project number (only confirmed quotations have one)
         project_of = {c.quotation_id: c.project_id for c in Collection.objects.exclude(quotation_id__isnull=True).exclude(project_id="").only("quotation_id", "project_id")}
     except Exception:
@@ -207,6 +220,19 @@ def _attach_stages(items):
         found = [r for r in found if r["date"] >= timezone.localtime(l.created_at).date() - datetime.timedelta(days=1)] if l.quotation_id is None else found
         latest = max(found, key=lambda r: (r["date"], r["id"])) if found else None
         l.quote = latest
+        l.won_mark = any(e.kind == "won" for e in l.events.all())        # Won was clicked on this lead (the Won button is then also the Undo button)
+        l.quote_amount = amount_of.get(latest["id"]) if latest else None
+        l.discount = None
+        if l.won_amount is not None and l.quote_amount and l.won_amount < l.quote_amount:
+            l.discount = l.quote_amount - l.won_amount
+        try:
+            from quotations import dashboard_stats as _s
+            l.quote_amount_text = _s.indian(l.quote_amount) if l.quote_amount else ""
+            l.won_amount_text = _s.indian(l.won_amount) if l.won_amount is not None else ""
+            l.discount_text = _s.indian(l.discount) if l.discount else ""
+            l.discount_pct = ("%.1f" % (l.discount * 100 / l.quote_amount)) if l.discount else ""
+        except Exception:
+            l.quote_amount_text = l.won_amount_text = l.discount_text = l.discount_pct = ""
         l.project_no = next((project_of[r["id"]] for r in sorted(found, key=lambda r: -r["id"]) if r["id"] in project_of), "")
         if l.lost:
             l.stage, l.stage_label = "lost", "Lost" + (" · %s" % l.lost_reason if l.lost_reason else "")
@@ -414,9 +440,29 @@ def _won_to_master(lead):
     return w, True
 
 
-def _make_won(request, obj):
+def _won_amount(raw, quoted):
+    """The amount typed on the Won question (digits, commas ok); empty = the quotation amount itself."""
+    from decimal import Decimal, InvalidOperation
+    text = "".join(ch for ch in str(raw or "") if ch.isdigit() or ch == ".")
+    if not text:
+        return quoted
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        return quoted
+    return value if value > 0 else quoted
+
+
+def _make_won(request, obj, amount_raw=""):
     visit = _visit_done(obj)
     _attach_stages([obj])
+    if not obj.quote:
+        messages.warning(request, "Make a quotation for %s first (tap the Quotation circle), or link an existing one, then press Won." % obj.customer_name)
+        return False
+    won = _won_amount(amount_raw, obj.quote_amount)
+    if won is not None and won != obj.won_amount:
+        obj.won_amount = won
+        obj.save(update_fields=["won_amount"])
     quotation = None
     if obj.quote:
         from quotations import dashboard_stats as stats
@@ -435,7 +481,15 @@ def _make_won(request, obj):
             ensure_projects(quotation_ids=[quotation.id])
         except Exception:
             pass
-    _lead_log(obj, request.user, "won", "marked the lead WON - the customer said yes" + ("" if visit else " (site visit not done)"))
+    _attach_stages([obj])
+    price = ""
+    if obj.won_amount is not None:
+        price = " for Rs %s" % obj.won_amount_text
+        if obj.discount:
+            price += " (quotation Rs %s, discount Rs %s = %s%%)" % (obj.quote_amount_text, obj.discount_text, obj.discount_pct)
+        elif obj.quote_amount and obj.won_amount == obj.quote_amount:
+            price += " (the quotation amount)"
+    _lead_log(obj, request.user, "won", "marked the lead WON%s - the customer said yes" % price + ("" if visit else " (site visit not done)"))
     told = _tell_riswan(request, obj) if not visit else 0
     riswan = "" if visit else (" Riswan was told the site visit is not done." if told else " The site visit is not done, but no login named Riswan was found to tell - please tell him.")
     if quotation is None:
@@ -445,7 +499,45 @@ def _make_won(request, obj):
             new = False
         messages.success(request, "Won! %s is marked Won%s. There is no quotation yet - link or make one when ready.%s" % (obj.customer_name, " and added to master data" if new else "", riswan))
     else:
-        messages.success(request, "Won! %s is now a customer - the project person can prepare the material list.%s" % (obj.customer_name, riswan))
+        messages.success(request, "Won! %s is now a customer%s - the project person can prepare the material list.%s" % (obj.customer_name, price, riswan))
+
+
+_WORK_STEPS = ["site_estimation", "design", "bos", "inverter_done", "panel_done", "electrical", "structure", "inv_program", "testing", "meter_fix",
+               "structure_mat", "meter_mat", "panel_mount", "earthing", "handover"]
+
+
+def _unwon(request, obj):
+    """Clicking Won again takes the Won mark back (it was a mistake).  Refused once work or payments have started on the project."""
+    from .models import ProjectWork
+    from .project_sync import _last10, _same
+    _attach_stages([obj])
+    qid = obj.quote["id"] if obj.quote else None
+    rows = [w for w in ProjectWork.objects.select_related("collection")
+            if (qid and w.collection_id and w.collection.quotation_id == qid)
+            or (_last10(obj.phone) and _last10(w.phone) == _last10(obj.phone)) or _same(w.name, obj.customer_name)]
+    started = any(w.commission_date or w.handover or any(getattr(w, f, False) for f in _WORK_STEPS)
+                  or (w.collection_id and (w.collection.received or w.collection.payments.exists())) for w in rows)
+    if started:
+        messages.warning(request, "%s cannot be un-won: work or payments have already started on its project. Ask an admin." % obj.customer_name)
+        return False
+    for w in rows:
+        w.delete()                                       # the master-data row Won made (nothing was ticked on it)
+    if qid:
+        try:
+            from quotations.models import Quotation
+            Quotation.objects.filter(id=qid, is_customer=True).update(counted=False, is_customer=False)
+        except Exception:
+            pass
+    LeadEvent.objects.filter(lead=obj, kind="won").delete()
+    Task.objects.filter(details__contains="[lead:%d:won]" % obj.pk).delete()
+    obj.won_amount = None
+    obj.save(update_fields=["won_amount"])
+    LeadEvent.objects.create(lead=obj, by=request.user, kind="note", text="removed the Won mark (marked by mistake)")
+    fresh = Lead.objects.prefetch_related("events").get(pk=obj.pk)
+    fresh.next_step = _auto_next(fresh)
+    fresh.save(update_fields=["next_step"])
+    messages.success(request, "The Won mark is removed. %s is an open lead again." % obj.customer_name)
+    return True
 
 
 @require_POST
@@ -454,8 +546,10 @@ def lead_won(request, pk):
     obj = get_object_or_404(Lead, pk=pk)
     if not _may_touch(request.user, obj):
         return redirect("leads")
-    if not any(e.kind == "won" for e in obj.events.all()):
-        _make_won(request, obj)
+    if any(e.kind == "won" for e in obj.events.all()):
+        _unwon(request, obj)                              # Won clicked again = undo
+    else:
+        _make_won(request, obj, request.POST.get("amount", ""))
     return redirect(request.POST.get("next") if (request.POST.get("next") or "").startswith("/leads/") else "leads")
 
 
@@ -599,11 +693,31 @@ def _set_loan(lead, user, want):
         _lead_log(lead, user, "note", "no longer a bank loan customer", alert=False)
 
 
+def _bda_resolve(raw):
+    """-> the BDA's name as saved.  The same person typed in another spelling (capitals, extra spaces) gets the saved spelling; a new name is added to the BDA list."""
+    from .models import BDA
+    name = " ".join((raw or "").split())[:120]
+    if not name:
+        return ""
+    found = next((b for b in BDA.objects.all() if b.name.casefold() == name.casefold()), None)
+    if found:
+        if not found.active:
+            found.active = True
+            found.save(update_fields=["active"])
+        return found.name
+    return BDA.objects.create(name=name).name
+
+
+def _bda_names():
+    from .models import BDA
+    return list(BDA.objects.filter(active=True).values_list("name", flat=True))
+
+
 def lead_new(request):
     people = [u for u in User.objects.filter(is_active=True).order_by("first_name", "username")]
     error = ""
     values = {"customer_name": "", "phone": "", "area": "", "need_choice": "call", "other_text": "", "priority": "medium", "note": "", "assigned_to": "", "assigned_to2": "",
-              "customer_type": "", "dcr_choice": "", "system_type": "", "system_other": "", "map_link": "", "site_visit_by": "", "quotation_by": "", "bank_loan": ""}
+              "customer_type": "", "dcr_choice": "", "system_type": "", "system_other": "", "map_link": "", "site_visit_by": "", "quotation_by": "", "bank_loan": "", "bda_name": ""}
     if request.method == "GET":          # the chat button opens this form with the details it understood (the person checks and saves)
         for k in values:
             if request.GET.get(k):
@@ -630,7 +744,7 @@ def lead_new(request):
             error = "The two people must be different."
         if not error:
             ctype, dcr, stype, sother = _read_type(values)
-            lead = Lead.objects.create(customer_type=ctype, dcr_choice=dcr, system_type=stype, system_other=sother, map_link=values["map_link"][:500], customer_name=values["customer_name"], phone=values["phone"], area=values["area"],
+            lead = Lead.objects.create(bda_name=_bda_resolve(values["bda_name"]), customer_type=ctype, dcr_choice=dcr, system_type=stype, system_other=sother, map_link=values["map_link"][:500], customer_name=values["customer_name"], phone=values["phone"], area=values["area"],
                                        need=need, need_other=values["other_text"] if need == "other" else "", priority=values["priority"], note=values["note"],
                                        entered_by=request.user, assigned_to=person, assigned_to2=person2)
             from . import lead_dates
@@ -653,7 +767,7 @@ def lead_new(request):
                     pass
             return redirect("leads")
     return render(request, "portal/lead_new.html", {
-        "people": [{"id": u.id, "name": _person(u)} for u in people], "values": values, "error": error})
+        "people": [{"id": u.id, "name": _person(u)} for u in people], "values": values, "error": error, "bdas": _bda_names()})
 
 
 @require_POST
@@ -693,7 +807,7 @@ def lead_edit(request, pk):
               "customer_type": obj.customer_type, "dcr_choice": obj.dcr_choice, "system_type": obj.system_type, "system_other": obj.system_other,
               "map_link": obj.map_link, "site_visit_by": obj.site_visit_by.isoformat() if obj.site_visit_by else "",
               "quotation_by": obj.quotation_by.isoformat() if obj.quotation_by else "",
-              "bank_loan": "1" if BankLoan.objects.filter(lead=obj).exists() else ""}
+              "bank_loan": "1" if BankLoan.objects.filter(lead=obj).exists() else "", "bda_name": obj.bda_name}
     if request.method == "POST":
         values = {k: request.POST.get(k, "").strip() for k in values}
         person = User.objects.filter(pk=values["assigned_to"], is_active=True).first() if values["assigned_to"].isdigit() else None
@@ -716,6 +830,7 @@ def lead_edit(request, pk):
             old = (obj.assigned_to_id, obj.assigned_to2_id)
             ctype, dcr, stype, sother = _read_type(values)
             obj.customer_type, obj.dcr_choice, obj.system_type, obj.system_other = ctype, dcr, stype, sother
+            obj.bda_name = _bda_resolve(values["bda_name"])
             obj.map_link, obj.customer_name, obj.phone, obj.area = values["map_link"][:500], values["customer_name"], values["phone"], values["area"]
             obj.need, obj.need_other, obj.priority, obj.note = need, values["other_text"] if need == "other" else "", values["priority"], values["note"]
             obj.assigned_to, obj.assigned_to2 = person, person2
@@ -742,7 +857,7 @@ def lead_edit(request, pk):
     bills = list(SitePhoto.objects.filter(lead=obj, caption=BILL).values_list("id", flat=True))
     return render(request, "portal/lead_new.html", {
         "people": [{"id": u.id, "name": _person(u)} for u in people], "values": values, "error": error,
-        "editing": obj, "bills": bills})
+        "editing": obj, "bills": bills, "bdas": _bda_names()})
 
 
 @require_POST
@@ -798,7 +913,23 @@ def daily_summary(request):
     if not (_is_director(request.user) or _is_lead_head(request.user)):
         return redirect("home")
     from . import ai_summary
-    return render(request, "portal/summary.html", {"s": ai_summary.build()})
+    from urllib.parse import quote
+    s = ai_summary.build(7 if request.GET.get("week") else 1)
+    wa = "https://wa.me/?text=" + quote(ai_summary.whatsapp_text(s["data"], s["text"]))
+    return render(request, "portal/summary.html", {"s": s, "wa": wa})
+
+
+@login_not_required
+@csrf_exempt
+def summary_send(request):
+    """For a daily scheduler (e.g. cron-job.org at 8 am): /summary/send/?token=...  pushes the summary to the directors.
+    The token is the SUMMARY_TOKEN setting on Render; without it this does nothing."""
+    import hmac
+    token = os.environ.get("SUMMARY_TOKEN", "")
+    if not token or not hmac.compare_digest(request.GET.get("token", "").encode(), token.encode()):
+        return JsonResponse({"ok": False}, status=403)
+    from . import ai_summary
+    return JsonResponse({"ok": True, "sent": ai_summary.send_to_directors()})
 
 
 def accounts_home(request):

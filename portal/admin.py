@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 
-from .models import Collection, Payment, Lead, SiteDetails, Place, Profile, ProjectWork, PushSubscription, SalesTarget, Task, TaskPerson, TaskType
+from .models import BDA, Collection, Payment, Lead, SiteDetails, Place, Profile, ProjectWork, PushSubscription, SalesTarget, Task, TaskPerson, TaskType
 
 User = get_user_model()
 
@@ -99,3 +99,10 @@ class ProjectWorkAdmin(admin.ModelAdmin):
     list_display = ("name", "kw", "location", "work_status", "commission_date", "handover", "collection")
     list_filter = ("handover", "feasibility")
     search_fields = ("name", "phone", "project_id")
+
+
+@admin.register(BDA)
+class BDAAdmin(admin.ModelAdmin):
+    list_display = ("name", "phone", "active")
+    list_filter = ("active",)
+    search_fields = ("name", "phone")

@@ -178,6 +178,8 @@ class Lead(models.Model):
     site_visit_by = models.DateField("site visit by", null=True, blank=True, help_text="The date the site visit must be done by (optional)")
     quotation_by = models.DateField("quotation by", null=True, blank=True, help_text="The date the quotation must be given by (optional)")
     lead_no = models.CharField("lead ID", max_length=20, blank=True, db_index=True, help_text="Filled automatically, e.g. L26-27/0012")
+    bda_name = models.CharField("BDA (business development associate)", max_length=120, blank=True, help_text="Filled when the lead came through a BDA: the quotation is then made 'for' this name")
+    won_amount = models.DecimalField("won for (Rs)", max_digits=12, decimal_places=2, null=True, blank=True, help_text="What the customer finally agreed to pay; below the quotation = a discount")
 
     class Meta:
         ordering = ["done", "-created_at"]
@@ -731,3 +733,28 @@ class GalleryPhoto(models.Model):
 
     def __str__(self):
         return "Photo %s of %s" % (self.pk, self.project)
+
+
+class SummarySnapshot(models.Model):
+    """One day's key numbers from the daily summary, kept so the summary can show 'up / down from last week'."""
+    day = models.DateField(unique=True)
+    data = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ["-day"]
+
+
+class BDA(models.Model):
+    """A Business Development Associate who brings leads.  A lead names its BDA; the quotation is then made for this name."""
+    name = models.CharField(max_length=120, unique=True)
+    phone = models.CharField(max_length=30, blank=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "BDA"
+        verbose_name_plural = "BDAs"
+
+    def __str__(self):
+        return self.name

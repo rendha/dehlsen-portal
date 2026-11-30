@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team report - Dehlsen Energy</title>
+{% include "quotations/_pwa_head.html" %}
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#1f2937}
+.header{background:#3B73B9;color:#fff;padding:20px 22px}.header h1{margin:6px 0 0;font-size:23px}.back{color:#fff;text-decoration:none;font-size:14px;opacity:.9}
+.container{max-width:900px;margin:auto;padding:16px}
+.seg{display:flex;background:#fff;border-radius:12px;padding:4px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.seg a{flex:1;text-align:center;padding:10px 4px;border-radius:9px;text-decoration:none;color:#6b7280;font-weight:bold;font-size:14px}
+.seg a.on{background:#3B73B9;color:#fff}
+.sub{color:#6b7280;font-size:13px;margin:0 2px 10px}
+.card{background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.big{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.big b{display:block;font-size:19px}.big small{color:#6b7280;font-size:12px}
+.p{display:block;text-decoration:none;color:inherit}
+.p h3{margin:0 0 8px;font-size:17px;display:flex;justify-content:space-between}.p h3 span{color:#3B73B9;font-size:13px;font-weight:normal}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.three div{background:#f1f5fb;border-radius:12px;padding:10px;text-align:center}
+.three b{display:block;font-size:18px}.three small{color:#6b7280;font-size:12px}.three em{display:block;font-style:normal;font-size:12.5px;margin-top:2px}
+.q{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #eef1f6;text-decoration:none;color:inherit;font-size:14px}
+.q small{display:block;color:#6b7280;font-size:12px}.q i{font-style:normal;text-align:right;white-space:nowrap}
+.empty{color:#6b7280;text-align:center;padding:18px}
+@media(max-width:520px){.big{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<div class="header"><a class="back" href="{% if person_name %}?p={{ code }}{% else %}{% url 'quotation_dashboard' %}{% endif %}">&lsaquo; {% if person_name %}Everybody{% else %}Quotations{% endif %}</a>
+<h1>{% if person_name %}{{ person_name }}{% else %}Team report{% endif %}</h1></div>
+<div class="container">
+<div class="seg">{% for c, label in periods %}<a class="{% if c == code %}on{% endif %}" href="?p={{ c }}{% if person_name %}&amp;name={{ person_key }}{% endif %}">{{ label }}</a>{% endfor %}</div>
+<p class="sub">{% if first == last %}{{ first|date:"l, j F Y" }}{% else %}{{ first|date:"j M" }} &ndash; {{ last|date:"j M Y" }}{% endif %}</p>
+
+{% if person_name %}
+<div class="card"><div class="three">{% for c in cards %}<div><small>{{ c.label }}</small><b>{{ c.t.count }}</b><small>quotations</small><em>{{ c.t.value_display }}</em><small>{{ c.t.kw_display }}</small></div>{% endfor %}</div></div>
+<div class="card"><b>{{ first|date:"j M" }}{% if first != last %} &ndash; {{ last|date:"j M" }}{% endif %}</b>
+{% for x in items %}<a class="q" href="{% url 'quotation_detail' x.q.id %}"><span>{{ x.q.business_name|default:x.q.offer_no }}<small>{{ x.q.offer_no }} &middot; {{ x.q.location }} &middot; {{ x.time|date:"j M, H:i" }}{% if x.q.prepared_by %} &middot; prepared by {{ x.q.prepared_by }}{% endif %}</small></span><i>{{ x.line.value_display }}<small>{{ x.line.kw_display }}</small></i></a>
+{% empty %}<p class="empty">No quotations in this period.</p>{% endfor %}</div>
+{% else %}
+<div class="card"><div class="big"><div><b>{{ totals.count }}</b><small>Quotations</small></div><div><b>{{ totals.clients }}</b><small>Customers</small></div><div><b>{{ totals.kw_display }}</b><small>Total kW</small></div><div><b>{{ totals.value_display }}</b><small>Total value</small></div></div></div>
+{% for p in people %}<a class="card p" href="?p={{ code }}&amp;name={{ p.link_key }}"><h3>{{ p.name }}<span>today, week, month &rsaquo;</span></h3>
+<div class="big"><div><b>{{ p.count }}</b><small>Quotations</small></div><div><b>{{ p.clients }}</b><small>Customers</small></div><div><b>{{ p.kw_display }}</b><small>kW</small></div><div><b>{{ p.value_display }}</b><small>Value</small></div></div></a>
+{% empty %}<div class="card empty">No quotations in this period.</div>{% endfor %}
+{% endif %}
+</div></body></html>

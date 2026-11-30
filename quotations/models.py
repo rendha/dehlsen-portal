@@ -398,6 +398,12 @@ class Quotation(models.Model):
         blank=True,
     )
 
+    # who made the quotation (the person who entered the lead); internal, not printed on the PDF
+    prepared_by = models.CharField(
+        max_length=120,
+        blank=True,
+    )
+
     phone = models.CharField(
         max_length=50,
         blank=True,

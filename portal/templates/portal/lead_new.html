@@ -65,6 +65,9 @@
 </div>
 <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" name="bank_loan" value="1" {% if values.bank_loan %}checked{% endif %} style="width:auto;margin:0"> <b>Bank loan customer</b></label>
 <small style="color:var(--mut)">Tick if the customer will pay through a bank loan. It shows on the lead, and the loan is followed on the Bank loan page until the bank sanctions it.</small>
+<label for="bda">BDA name (only if a Business Development Associate brought this lead)</label>
+<input id="bda" name="bda_name" value="{{ values.bda_name }}" maxlength="120" list="bdalist" placeholder="Pick a BDA, type a new one, or leave empty" autocomplete="off"><datalist id="bdalist">{% for b in bdas %}<option value="{{ b }}">{% endfor %}</datalist>
+<small style="color:var(--mut)">When filled, the quotation is made for this BDA (his name goes in "Quotation For") and "Prepared by" shows the person who entered the lead.</small>
 <label for="to">Give this lead to</label>
 <select id="to" name="assigned_to" required><option value="">Choose a person…</option>{% for p in people %}<option value="{{ p.id }}" {% if values.assigned_to == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
 <label for="to2">Second person (optional)</label>

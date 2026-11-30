@@ -23,6 +23,15 @@ def model():
     return os.environ.get("CLAUDE_MODEL", "").strip() or "claude-haiku-5-5"
 
 
+def _call(key, system, user_content, max_tokens, timeout):
+    body = json.dumps({"model": model(), "max_tokens": max_tokens, "system": system,
+                       "messages": [{"role": "user", "content": user_content}]}).encode("utf-8")
+    req = urllib.request.Request(API, data=body, method="POST", headers={
+        "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.load(resp)
+
+
 def ask(system, user, max_tokens=500, timeout=40, images=None):
     """-> (text, error).  Exactly one of them is empty.  Never raises, so a page can always open.
     images = [(media_type, raw_bytes), ...] when Claude has to look at a photo."""
@@ -33,26 +42,28 @@ def ask(system, user, max_tokens=500, timeout=40, images=None):
     if images:
         content = [{"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64.b64encode(raw).decode("ascii")}} for mt, raw in images]
         content.append({"type": "text", "text": user})
-    body = json.dumps({"model": model(), "max_tokens": max_tokens, "system": system,
-                       "messages": [{"role": "user", "content": content}]}).encode("utf-8")
-    req = urllib.request.Request(API, data=body, method="POST", headers={
-        "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.load(resp)
-    except urllib.error.HTTPError as e:
-        detail = ""
+    data = {}
+    for attempt in (1, 2):                      # a second try with more room if the first answer was cut off before any text
         try:
-            detail = json.load(e).get("error", {}).get("message", "")
-        except Exception:
-            pass
-        log.warning("Claude API HTTP %s %s", e.code, detail)
-        return "", "Claude answered with an error (%s). %s" % (e.code, detail)
-    except Exception as e:                      # no network, timeout ...
-        log.warning("Claude API failed: %s", e)
-        return "", "Could not reach Claude just now."
-    text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
-    return (text, "") if text else ("", "Claude sent an empty answer.")
+            data = _call(key, system, content, max_tokens * (1 if attempt == 1 else 4), timeout)
+        except urllib.error.HTTPError as e:
+            detail = ""
+            try:
+                detail = json.load(e).get("error", {}).get("message", "")
+            except Exception:
+                pass
+            log.warning("Claude API HTTP %s %s", e.code, detail)
+            return "", "Claude answered with an error (%s). %s" % (e.code, detail)
+        except Exception as e:                  # no network, timeout ...
+            log.warning("Claude API failed: %s", e)
+            return "", "Could not reach Claude just now."
+        text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
+        if text:
+            return text, ""
+        log.warning("Claude sent no text: stop_reason=%s blocks=%s", data.get("stop_reason"), [b.get("type") for b in data.get("content", [])])
+        if data.get("stop_reason") != "max_tokens":
+            break
+    return "", "Claude sent an empty answer (stop: %s, parts: %s)." % (data.get("stop_reason"), ", ".join(b.get("type", "?") for b in data.get("content", [])) or "none")
 
 
 def ask_json(system, user, max_tokens=600, timeout=40, images=None):

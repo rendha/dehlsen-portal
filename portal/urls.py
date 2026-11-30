@@ -11,6 +11,7 @@ urlpatterns = [
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("mode/", viewmode.switch, name="mode"),
     path("summary/", views.daily_summary, name="daily_summary"),
+    path("summary/send/", views.summary_send, name="summary_send"),
     path("ask/", ai_views.ask_portal, name="ask_portal"),
     path("ai/lead-parse/", ai_views.lead_parse, name="ai_lead_parse"),
     path("ai/followup/<int:pk>/", ai_views.lead_followup, name="ai_followup"),
