@@ -214,14 +214,13 @@
                 {% if not item.lost %}<form method="post" action="{% url 'confirm_customer_choice' %}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
                     {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
                     {% if item.others %}
-                    <select name="quotation_id" style="padding:9px;border:1px solid #d1d5db;border-radius:8px;max-width:100%">
+                    <select name="quotation_id" style="padding:9px;border:1px solid #d1d5db;border-radius:8px;flex:1 1 100%;width:100%;max-width:100%">
                         <option value="{{ item.id }}" {% if item.id == item.preselect %}selected{% endif %}>{{ item.offer_no }} · {{ item.kw_display }} · {{ item.value_display }}</option>
                         {% for other in item.others %}<option value="{{ other.id }}" {% if other.id == item.preselect %}selected{% endif %}>{{ other.offer_no }} · {{ other.kw_display }} · {{ other.value_display }}</option>{% endfor %}
                     </select>
                     {% else %}<input type="hidden" name="quotation_id" value="{{ item.id }}">{% endif %}
-                    <button type="submit" style="border:0;border-radius:8px;padding:10px 22px;font-weight:bold;cursor:pointer;background:#e3f5ea;color:#1f7a43" onclick="return confirm('Mark as WON? The quotation becomes a customer.')">Won</button>
-                    <button type="submit" formaction="{% url 'quotation_lost' %}" style="border:0;border-radius:8px;padding:10px 22px;font-weight:bold;cursor:pointer;background:#eceff3;color:#555" onclick="return confirm('Mark as LOST? The client said no.')">Lost</button>
-                    <span class="muted">Not decided? Use “+ Quote again” for a requote.</span>
+                    <button type="submit" style="border:0;border-radius:8px;padding:10px 22px;flex:1;font-weight:bold;cursor:pointer;background:#e3f5ea;color:#1f7a43" onclick="return confirm('Mark as WON? The quotation becomes a customer.')">Won</button>
+                    <button type="submit" formaction="{% url 'quotation_lost' %}" style="border:0;border-radius:8px;padding:10px 22px;flex:1;font-weight:bold;cursor:pointer;background:#eceff3;color:#555" onclick="return confirm('Mark as LOST? The client said no.')">Lost</button>
                 </form>{% endif %}
             </div>
 
