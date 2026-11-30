@@ -206,7 +206,6 @@
     </a>
 
     <p style="margin:10px 0"><a href="{% url 'addon_list' %}" style="color:#3B73B9;font-weight:bold">Upgrade / add-on quotations &rsaquo;</a></p>
-    {% if show_team %}<p style="margin:10px 0"><a href="{% url 'team_report' %}" style="color:#3B73B9;font-weight:bold">Team report: who made how much today, this week, this month &rsaquo;</a></p>{% endif %}
     {% if show_rates %}<p style="margin:10px 0"><a href="{% url 'daily_report' %}" style="color:#3B73B9;font-weight:bold">Reports: daily, weekly and monthly &rsaquo;</a></p> <p style="margin:6px 0"><a href="{% url 'low_margin' %}" style="color:#b02a1c;font-weight:bold">&#9888; Low-margin quotations &rsaquo;</a></p>{% endif %}
 
     <!-- SEARCH: typing narrows the people below at once; Enter / Search looks through ALL quotations -->
@@ -215,6 +214,10 @@
         <input type="search" id="people-search" name="q" placeholder="Search a person, offer number, business or place" autocomplete="off" enterkeyhint="search">
         {% if search_url %}<button type="submit">Search</button>{% endif %}
     </form>
+
+    {% if show_team %}<div style="display:flex;background:#fff;border-radius:12px;padding:4px;margin:0 0 14px;box-shadow:0 2px 8px rgba(0,0,0,.06)">
+        {% for c, label in periods %}<a href="?p={{ c }}" style="flex:1;text-align:center;padding:10px 4px;border-radius:9px;text-decoration:none;font-weight:bold;font-size:14px;{% if c == period %}background:#3B73B9;color:#fff{% else %}color:#6b7280{% endif %}">{{ label }}</a>{% endfor %}
+    </div>{% endif %}
 
     <!-- TOTAL OF EVERYBODY -->
     <div class="stats{% if show_rates %} five{% endif %}">

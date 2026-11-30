@@ -947,15 +947,22 @@ def _is_director_user(request):
 
 def dashboard(request):
     """All quotations, the totals of everybody, and one line per person (click a name for his own totals)."""
+    from . import team as _team
     quotations = list(Quotation.objects.order_by("-created_at"))
+    show_team = _team.allowed(request)
+    period = request.GET.get("p") if (show_team and request.GET.get("p") in ("today", "week", "month")) else ""
+    if period:                                         # directors: the totals and the people below show only this period
+        first, last = _team.span(period, _team.datetime.now(_team.INDIA).date())
+        quotations = _team._rows(quotations, first, last)
     rows = stats.rows_of(quotations)
     return render(request, "quotations/dashboard.html", {
+        "period": period, "periods": [("", "All time")] + _team.PERIODS,
         "quotations": quotations,
         "totals": stats.format_summary(stats.summarize_clients(rows)),
         "people": stats.people(rows),
         "person_url": _person_url(),
         "show_rates": rates_unlocked(request),
-        "show_team": __import__("quotations.team", fromlist=["allowed"]).allowed(request),
+        "show_team": show_team,
         "unlock_error": "Wrong passkey." if request.GET.get("passkey") == "wrong" else "",
     })
 
@@ -990,7 +997,15 @@ def person_dashboard(request):
         item["search"] += " " + " ".join(o["search"] for o in item["others"])
         items.append(item)
 
+    cards = []
+    from . import team as _team
+    if _team.allowed(request):                         # directors: this person's today / week / month at the top
+        today = _team.datetime.now(_team.INDIA).date()
+        for c, label in _team.PERIODS:
+            f, l = _team.span(c, today)
+            cards.append({"label": label, "t": stats.format_summary(stats.summarize_clients(stats.rows_of(_team._rows(quotations, f, l))))})
     return render(request, "quotations/person.html", {
+        "period_cards": cards,
         "person_name": stats.most_common_name(q.customer_name for q in quotations) or stats.NO_NAME_TEXT,
         "totals": stats.format_summary(stats.summarize_clients(stats.rows_of(quotations))),
         "items": items,
