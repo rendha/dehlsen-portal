@@ -20,7 +20,7 @@
 <small style="color:var(--mut)">Take a photo of the customer's electricity bill (it is kept separate from the roof photos).</small>
 {% if bills %}<div id="rb" style="margin:8px 0 12px;padding:10px;border-radius:12px;background:#f3f8ff;border:1px solid #cfe0f5">
 <button type="button" class="btn w auto" id="rb-go" data-url="{% url 'ai_bill' lead.id %}" style="padding:8px 14px">&#10024; Read the bill</button>
-<small id="rb-msg" style="display:block;color:var(--mut);margin-top:6px">Claude reads the saved bill photo. Check every number against the bill.</small>
+<small id="rb-msg" style="display:block;color:var(--mut);margin-top:6px">Dehlsen Bot reads the saved bill photo. Check every number against the bill.</small>
 <div id="rb-rows" style="font-size:14px;margin-top:6px"></div>
 <button type="button" class="btn auto" id="rb-save" style="display:none;margin-top:8px;padding:8px 14px">Add this to the lead's history</button></div>{% endif %}
 {% for s in slots %}<label>{{ s.label }} photo</label>
@@ -64,7 +64,7 @@
   var go = document.getElementById("rb-go"); if (!go) { return; }
   var msg = document.getElementById("rb-msg"), rows = document.getElementById("rb-rows"), save = document.getElementById("rb-save"), note = "";
   go.onclick = function () {
-    go.disabled = true; msg.textContent = "Claude is reading the bill..."; rows.textContent = ""; save.style.display = "none";
+    go.disabled = true; msg.textContent = "Dehlsen Bot is reading the bill..."; rows.textContent = ""; save.style.display = "none";
     fetch(go.dataset.url, { method: "POST", headers: { "X-CSRFToken": document.querySelector("#sf [name=csrfmiddlewaretoken]").value } })
       .then(function (r) { return r.json(); })
       .then(function (d) {

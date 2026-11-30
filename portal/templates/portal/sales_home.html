@@ -15,7 +15,7 @@
 <a class="tile" href="/service/canvassing/"><div class="ic" style="background:#0f9d9a">&#128205;</div><h3>Locate our customer</h3><p>Find our installations near a new client</p></a>
 <a class="tile" href="{% url 'gallery' %}"><div class="ic" style="background:#e08a1e">&#128247;</div><h3>Gallery</h3><p>Our installations, to show a customer</p></a>
 {% if show_summary %}<a class="tile" href="{% url 'ask_portal' %}"><div class="ic" style="background:#2e9e5b">&#10024;</div><h3>Ask the portal</h3><p>Ask about leads and tasks in plain words</p></a>
-<a class="tile" href="{% url 'daily_summary' %}"><div class="ic" style="background:#7b4fd1">&#9728;</div><h3>Daily summary</h3><p>What needs action today, written by Claude</p></a>{% endif %}
+<a class="tile" href="{% url 'daily_summary' %}"><div class="ic" style="background:#7b4fd1">&#9728;</div><h3>Daily summary</h3><p>What needs action today, written by Dehlsen Bot</p></a>{% endif %}
 </div>
 {% if show_collections and coll.total.projects %}{% include "portal/_collection_summary.html" %}{% endif %}
 {% if periods %}<h3 style="margin:18px 0 8px">{% if is_director %}Sales target{% else %}My sales target{% endif %} <a href="{% url 'targets' %}" style="font-size:13px;font-weight:400">full page</a></h3>{% include "portal/_targets.html" %}{% endif %}

@@ -42,9 +42,9 @@ details.more summary{cursor:pointer;color:var(--blue);font-size:13px;padding:8px
 </div>
 
 <div class="bx ai"><h3>&#9728; Needs action {% if d.days == 7 %}this week{% else %}today{% endif %}</h3>
-{% if not s.written %}<div class="warn">Claude could not write this today ({{ s.error }}). This is a plain summary from the numbers.</div>{% endif %}
+{% if not s.written %}<div class="warn">The bot could not write this today. This is a plain summary from the numbers.</div>{% endif %}
 {% for line in s.text.splitlines %}{% if line|slice:":2" == "- " %}<p>&bull; {{ line|slice:"2:" }}</p>{% elif line.strip %}<p>{{ line }}</p>{% endif %}{% endfor %}
-{% if s.written %}<small>Written by Claude ({{ s.model }}) from the portal's numbers.</small>{% endif %}</div>
+{% if s.written %}<small>Written by Dehlsen Bot from the portal's numbers.</small>{% endif %}</div>
 
 <div class="act"><a href="{{ wa }}" target="_blank" rel="noopener">&#128172; Send on WhatsApp</a><a class="b" href="#nums">The numbers</a></div>
 
@@ -83,5 +83,5 @@ details.more summary{cursor:pointer;color:var(--blue);font-size:13px;padding:8px
 {% for x in d.proj_wait|slice:":4" %}<div class="row"><span>{{ x.name }}<s>{{ x.why|truncatechars:60 }}</s></span><i>held up</i></div>{% endfor %}
 {% if d.proj_wait_n > 4 %}<div class="row"><i>and {{ d.proj_wait_n|add:"-4" }} more</i></div>{% endif %}</div>{% endif %}
 
-<details class="bx" id="nums"><summary style="cursor:pointer;color:var(--blue)">The numbers Claude was given</summary><pre style="white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;margin:8px 0 0">{{ s.facts }}</pre></details>
+<details class="bx" id="nums"><summary style="cursor:pointer;color:var(--blue)">The numbers the bot was given</summary><pre style="white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;margin:8px 0 0">{{ s.facts }}</pre></details>
 </div>{% endwith %}{% endblock %}

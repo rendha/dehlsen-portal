@@ -132,7 +132,7 @@
 document.addEventListener("click", function (e) {
   var b = e.target.closest && e.target.closest(".fu-go"); if (!b) { return; }
   var w = b.closest(".fu"), out = w.querySelector(".fu-out"), wa = w.querySelector(".fu-wa"), msg = w.querySelector(".fu-msg");
-  b.disabled = true; msg.textContent = "Claude is writing..."; wa.style.display = "none";
+  b.disabled = true; msg.textContent = "Dehlsen Bot is writing..."; wa.style.display = "none";
   fetch(b.dataset.url, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value }, body: JSON.stringify({ lang: w.querySelector(".fu-lang").value }) })
     .then(function (r) { return r.json(); })
     .then(function (d) {

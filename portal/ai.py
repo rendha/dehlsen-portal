@@ -37,7 +37,7 @@ def ask(system, user, max_tokens=500, timeout=40, images=None):
     images = [(media_type, raw_bytes), ...] when Claude has to look at a photo."""
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if not key:
-        return "", "Claude is not switched on yet (ANTHROPIC_API_KEY is not set)."
+        return "", "Dehlsen Bot is not switched on yet."
     content = user
     if images:
         content = [{"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64.b64encode(raw).decode("ascii")}} for mt, raw in images]
@@ -53,17 +53,17 @@ def ask(system, user, max_tokens=500, timeout=40, images=None):
             except Exception:
                 pass
             log.warning("Claude API HTTP %s %s", e.code, detail)
-            return "", "Claude answered with an error (%s). %s" % (e.code, detail)
+            return "", "Dehlsen Bot could not answer just now (error %s). Please try again." % e.code
         except Exception as e:                  # no network, timeout ...
             log.warning("Claude API failed: %s", e)
-            return "", "Could not reach Claude just now."
+            return "", "Could not reach Dehlsen Bot just now."
         text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
         if text:
             return text, ""
         log.warning("Claude sent no text: stop_reason=%s blocks=%s", data.get("stop_reason"), [b.get("type") for b in data.get("content", [])])
         if data.get("stop_reason") != "max_tokens":
             break
-    return "", "Claude sent an empty answer (stop: %s, parts: %s)." % (data.get("stop_reason"), ", ".join(b.get("type", "?") for b in data.get("content", [])) or "none")
+    return "", "Dehlsen Bot gave an empty answer. Please try again."
 
 
 def ask_json(system, user, max_tokens=600, timeout=40, images=None):
@@ -74,4 +74,4 @@ def ask_json(system, user, max_tokens=600, timeout=40, images=None):
     try:
         return json.loads(text[text.index("{"):text.rindex("}") + 1]), ""
     except Exception:
-        return {}, "Claude's answer could not be read. Please try again."
+        return {}, "The answer could not be read. Please try again."
