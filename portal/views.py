@@ -220,7 +220,12 @@ def _attach_stages(items):
 def _lead_log(lead, actor, kind, text, alert=True):
     """Adds a line to the lead's history and tells the person who entered the lead (unless he did it himself)."""
     LeadEvent.objects.create(lead=lead, by=actor, kind=kind, text=text[:400])
-    if kind in ("visit", "site"):                     # the site visit is done: its due-date task is ticked
+    if kind in ("visit", "site"):                     # the site visit is done: its due-date task (and Riswan's "won, visit not done" task) is ticked
+        try:
+            from .models import Task
+            Task.objects.filter(details__contains="[lead:%d:won]" % lead.pk, done=False).update(done=True, done_at=timezone.now())
+        except Exception:
+            pass
         try:
             from . import lead_dates
             lead_dates.sync_tasks(Lead.objects.prefetch_related("events").get(pk=lead.pk), actor)
@@ -353,15 +358,49 @@ def _visit_done(lead):
     return any(e.kind in ("visit", "site") for e in lead.events.all()) or _site_ready(lead)
 
 
+def _riswan_users():
+    """Riswan's login, found by username, first name or last name (any capitals, with or without a surname)."""
+    return [u for u in User.objects.filter(is_active=True)
+            if "riswan" in " ".join([u.username or "", u.first_name or "", u.last_name or ""]).lower()]
+
+
 def _tell_riswan(request, lead):
-    """Won was clicked but nobody did the site visit: Riswan gets a phone alert."""
-    for u in User.objects.filter(is_active=True):
-        if u.username.lower() == "riswan" or (u.first_name or "").strip().lower() == "riswan":
-            try:
-                notify.send_push(u, "Site visit not done: %s" % lead.customer_name,
-                                 "%s marked this lead WON, but the site visit is not done yet." % _person(request.user), reverse("lead_site", args=[lead.pk]))
-            except Exception:
-                pass
+    """Won was clicked but nobody did the site visit: Riswan gets a Task on his list (always) and a phone alert (when his phone has alerts on)."""
+    from .models import Task, TaskType
+    tag = "[lead:%d:won]" % lead.pk
+    task_type = TaskType.objects.get_or_create(name="Site visit")[0]
+    told = 0
+    for u in _riswan_users():
+        if not Task.objects.filter(assigned_to=u, details__contains=tag, done=False).exists():
+            Task.objects.create(task_type=task_type, assigned_to=u, created_by=request.user, due_date=timezone.localdate(),
+                                details="WON but site visit not done: %s%s - marked Won by %s %s" % (lead.customer_name, (" (%s)" % lead.phone) if lead.phone else "", _person(request.user), tag))
+        told += 1
+        try:
+            notify.send_push(u, "Site visit not done: %s" % lead.customer_name,
+                             "%s marked this lead WON, but the site visit is not done yet." % _person(request.user), reverse("lead_site", args=[lead.pk]))
+        except Exception:
+            pass
+    return told
+
+
+def _won_to_master(lead):
+    """A Won lead without a quotation still goes into master data (Project progress): a project row is made from the lead.
+    When the quotation is confirmed later it finds this row by phone / name and links to it, so nobody is added twice."""
+    from .models import ProjectWork
+    from .project_sync import _compact, _last10, _same
+    works = list(ProjectWork.objects.all())
+    found = None
+    if _last10(lead.phone):
+        found = next((w for w in works if _last10(w.phone) == _last10(lead.phone)), None)
+    if found is None:
+        found = next((w for w in works if _same(w.name, lead.customer_name)), None)
+    if found is not None:
+        return found, False
+    system = dict(Lead.SYSTEM_TYPES).get(lead.system_type, "") if lead.system_type else ""
+    w = ProjectWork.objects.create(name=lead.customer_name[:200], name_key=_compact(lead.customer_name), phone=lead.phone or "", location=(lead.area or "")[:150],
+                                   map_link=lead.map_link or "", system=system[:40], booking_date=timezone.localdate(),
+                                   sales_person=_person(lead.entered_by)[:60] if lead.entered_by_id else "")
+    return w, True
 
 
 def _make_won(request, obj):
@@ -386,12 +425,16 @@ def _make_won(request, obj):
         except Exception:
             pass
     _lead_log(obj, request.user, "won", "marked the lead WON - the customer said yes" + ("" if visit else " (site visit not done)"))
-    if not visit:
-        _tell_riswan(request, obj)
+    told = _tell_riswan(request, obj) if not visit else 0
+    riswan = "" if visit else (" Riswan was told the site visit is not done." if told else " The site visit is not done, but no login named Riswan was found to tell - please tell him.")
     if quotation is None:
-        messages.success(request, "Won! %s is marked Won. There is no quotation yet - link or make one when ready.%s" % (obj.customer_name, "" if visit else " Riswan was told the site visit is not done."))
+        try:
+            _, new = _won_to_master(obj)
+        except Exception:
+            new = False
+        messages.success(request, "Won! %s is marked Won%s. There is no quotation yet - link or make one when ready.%s" % (obj.customer_name, " and added to master data" if new else "", riswan))
     else:
-        messages.success(request, "Won! %s is now a customer - the project person can prepare the material list.%s" % (obj.customer_name, "" if visit else " Riswan was told the site visit is not done."))
+        messages.success(request, "Won! %s is now a customer - the project person can prepare the material list.%s" % (obj.customer_name, riswan))
 
 
 @require_POST
