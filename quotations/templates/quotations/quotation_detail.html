@@ -200,7 +200,7 @@
                 {% if quotation.prepared_by %}<div style="font-size:13px;color:#6b7280;margin-bottom:6px">Prepared by <b>{{ quotation.prepared_by }}</b></div>{% endif %}
                 <label for="customer_name">Quotation For (person) <span style="color:#c0392b">*</span></label>
                 <input type="text" id="customer_name" name="customer_name" value="{{ quotation.customer_name }}"
-                       placeholder="e.g. Imran" list="people-names" autocomplete="off" required>
+                       placeholder="e.g. Imran" list="people-names" autocomplete="off" required{% if quotation.customer_name %} readonly style="background:#f3f4f6;cursor:not-allowed"{% endif %}>
                 <datalist id="people-names">
                     {% for name in people_names %}<option value="{{ name }}">{% endfor %}
                 </datalist>

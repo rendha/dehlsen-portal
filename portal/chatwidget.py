@@ -77,25 +77,37 @@ _JS = """<script>
     var ch = document.getElementById("cw-chips"); if (ch) { ch.remove(); }
     var wait = add("", "cw-a"); wait.innerHTML = '<span class="cw-dots"><span></span><span></span><span></span></span>';
     fetch(box.dataset.url, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": box.dataset.token }, body: JSON.stringify({ messages: hist.slice(-8) }) })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.ok && r.status !== 200) { var e = new Error("http"); e.status = r.status; throw e; } return r.json(); })
       .then(function (d) {
         busy = false; log.removeChild(wait);
         if (d.error) { add(d.error, "cw-e"); hist.pop(); return; }
         add(d.reply, "cw-a", d.lead_url); hist.push({ role: "assistant", content: d.reply });
       })
-      .catch(function () { busy = false; log.removeChild(wait); add("Could not reach the portal. Try again.", "cw-e"); hist.pop(); });
+      .catch(function (err) { busy = false; log.removeChild(wait); add((err && err.status ? "The portal answered with error " + err.status + ". " : "Could not reach the portal. ") + (err && err.status === 403 ? "Please refresh the page and try again." : "Try again."), "cw-e"); hist.pop(); });
   }
   var chips = document.querySelectorAll("#cw-chips button"); for (var i = 0; i < chips.length; i++) { chips[i].onclick = function () { inp.value = this.textContent; go(); }; }
   send.onclick = go; inp.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } };
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, on = false;
-  if (!SR) { mic.style.display = "none"; }
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, on = false, heard = false;
+  function note(t) { var d = document.createElement("div"); d.className = "cw-m cw-a"; d.textContent = t; log.appendChild(d); log.scrollTop = log.scrollHeight; }
+  function off() { on = false; mic.innerHTML = "&#127908;"; mic.style.background = ""; }
   mic.onclick = function () {
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) { inp.focus(); note("On iPhone, tap the microphone key at the bottom right of your keyboard and speak. It types into the box for you. (If you do not see that key: Settings > General > Keyboard > turn on Enable Dictation.)"); return; }
+    if (!SR) { note("Voice typing is not supported in this browser. Tap the text box and use the microphone key on your phone keyboard instead."); return; }
     if (on && rec) { rec.stop(); return; }
-    rec = new SR(); rec.lang = lang.value; rec.interimResults = false; rec.continuous = false;
-    rec.onresult = function (e) { var t = ""; for (var i = e.resultIndex; i < e.results.length; i++) { t += e.results[i][0].transcript; } inp.value = (inp.value ? inp.value + " " : "") + t.trim(); };
-    rec.onend = function () { on = false; mic.innerHTML = "&#127908;"; };
-    rec.onerror = function () { on = false; mic.innerHTML = "&#127908;"; };
-    rec.start(); on = true; mic.innerHTML = "&#9209;";
+    try {
+      rec = new SR(); rec.lang = lang.value; rec.interimResults = false; rec.continuous = false; heard = false;
+      rec.onresult = function (e) { heard = true; var t = ""; for (var i = e.resultIndex; i < e.results.length; i++) { t += e.results[i][0].transcript; } inp.value = (inp.value ? inp.value + " " : "") + t.trim(); inp.focus(); };
+      rec.onend = function () { off(); if (!heard && !rec.__err) { note("I did not hear anything. Tap the mic and speak again."); } };
+      rec.onerror = function (e) {
+        rec.__err = true; off(); var c = e && e.error;
+        if (c === "not-allowed" || c === "service-not-allowed") { note("Microphone is blocked. Allow the microphone for this site in your phone browser settings (lock icon next to the address), then try again."); }
+        else if (c === "language-not-supported") { note("This phone cannot recognise " + lang.options[lang.selectedIndex].text + " voice. Choose English, or use the microphone key on your keyboard."); }
+        else if (c === "network") { note("Voice needs an internet connection. Check your network and try again."); }
+        else if (c === "no-speech") { note("I did not hear anything. Tap the mic and speak again."); }
+        else if (c !== "aborted") { note("Voice typing did not work (" + c + "). You can use the microphone key on your phone keyboard instead."); }
+      };
+      rec.start(); on = true; mic.innerHTML = "&#9209;"; mic.style.background = "#fde2e2";
+    } catch (err) { off(); note("Could not start the microphone. Use the microphone key on your phone keyboard instead."); }
   };
 })();
 </script>"""

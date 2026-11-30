@@ -179,7 +179,7 @@
                 <div class="field">
                     <label for="customer_name">Quotation For (person) <span class="required">*</span></label>
                     <input type="text" id="customer_name" name="customer_name" value="{{ posted.customer_name }}"
-                           placeholder="e.g. Imran" list="people-names" autocomplete="off" required>
+                           placeholder="e.g. Imran" list="people-names" autocomplete="off" required{% if posted.customer_name and lead_id %} readonly style="background:#f3f4f6;cursor:not-allowed"{% endif %}>
                     <datalist id="people-names">
                         {% for name in people_names %}<option value="{{ name }}">{% endfor %}
                     </datalist>

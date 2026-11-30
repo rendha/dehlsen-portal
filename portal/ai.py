@@ -66,7 +66,7 @@ def ask(system, user, max_tokens=500, timeout=40, images=None):
     return "", "Dehlsen Bot gave an empty answer. Please try again."
 
 
-def ask_json(system, user, max_tokens=600, timeout=40, images=None):
+def ask_json(system, user, max_tokens=600, timeout=40, images=None, plain_ok=False):
     """-> (dict, error).  Claude is told to answer with JSON only; this finds the JSON in whatever comes back."""
     text, error = ask(system, user, max_tokens=max_tokens, timeout=timeout, images=images)
     if error:
@@ -74,4 +74,7 @@ def ask_json(system, user, max_tokens=600, timeout=40, images=None):
     try:
         return json.loads(text[text.index("{"):text.rindex("}") + 1]), ""
     except Exception:
+        if plain_ok and text.strip():                 # the bot answered in plain words instead of JSON: show them as the reply
+            return {"reply": text.strip()}, ""
+        log.warning("Claude answer was not JSON: %r", text[:300])
         return {}, "The answer could not be read. Please try again."

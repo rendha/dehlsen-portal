@@ -181,6 +181,15 @@ _CHAT_COUNT = {}
 
 @require_POST
 def chat(request):
+    try:
+        return _chat(request)
+    except Exception as exc:                 # never send the phone an HTML error page: say what went wrong, and log it for Render
+        import logging
+        logging.getLogger(__name__).exception("Dehlsen Bot chat failed")
+        return JsonResponse({"error": "The bot hit a problem (%s). Please tell the office." % type(exc).__name__})
+
+
+def _chat(request):
     from django.utils import timezone
     from . import viewmode
     day = timezone.localdate()
@@ -198,7 +207,7 @@ def chat(request):
     people = ", ".join(views._person(u) for u in User.objects.filter(is_active=True).order_by("first_name", "username"))
     system = CHAT_SYSTEM % {"who": views._person(request.user), "scope": "every lead and task in the company" if see_all else "only the leads he entered or was given, and only his own tasks"}
     data_text = ai_summary.leads_snapshot(user=request.user, own_only=not see_all)
-    data, error = ai.ask_json(system, "People list: %s\n\nPortal data:\n%s\n\nConversation so far:\n%s" % (people, data_text, "\n".join(msgs)), max_tokens=700, timeout=60)
+    data, error = ai.ask_json(system, "People list: %s\n\nPortal data:\n%s\n\nConversation so far:\n%s" % (people, data_text, "\n".join(msgs)), max_tokens=900, timeout=60, plain_ok=True)
     if error:
         return JsonResponse({"error": error})
     _CHAT_COUNT[key] = _CHAT_COUNT.get(key, 0) + 1
