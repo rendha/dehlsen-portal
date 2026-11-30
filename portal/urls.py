@@ -2,13 +2,14 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.urls import path
 
-from . import crew, customers, gallery, loans, meetings, project_work, views, project_dashboard, leadlink, tracking, lead_report
+from . import crew, customers, gallery, loans, meetings, project_work, views, project_dashboard, leadlink, tracking, lead_report, viewmode
 
 urlpatterns = [
     path("", views.home, name="home"),
     path("login/", login_not_required(auth_views.LoginView.as_view(
         template_name="portal/login.html", redirect_authenticated_user=True)), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("mode/", viewmode.switch, name="mode"),
     path("targets/", views.targets, name="targets"),
     path("collections/", views.collections, name="collections"),
     path("customers/", customers.home, name="cust_home"),

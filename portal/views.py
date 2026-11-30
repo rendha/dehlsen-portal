@@ -47,7 +47,8 @@ def _person(user):
 def leads(request):
     """Leads.  Heads see a table per person (Hot / Medium / Cold counts) and can click a count to see those leads;
     everybody else sees the leads he entered or was given."""
-    head = _is_lead_head(request.user)
+    from . import viewmode
+    head = _is_lead_head(request.user) and not viewmode.mine_mode(request)       # a director in My view sees only his own leads
     by = "assigned" if request.GET.get("by") == "assigned" else "entered"
     field = "assigned_to_id" if by == "assigned" else "entered_by_id"
     base = Lead.objects.select_related("entered_by", "assigned_to", "assigned_to2", "site", "loan").prefetch_related("events__by")
@@ -899,8 +900,12 @@ def _task_row(task, user):
 
 def task(request):
     """The Task page: the calendar (schedules + tasks), who gave what, and the button to give a task."""
-    tasks = list(Task.objects.select_related("task_type", "created_by", "assigned_to").filter(done=False))
-    recent_done = list(Task.objects.select_related("task_type", "created_by", "assigned_to").filter(done=True).order_by("-done_at")[:10])
+    from . import viewmode
+    base = Task.objects.select_related("task_type", "created_by", "assigned_to")
+    if viewmode.mine_mode(request):                       # a director in My view sees only the tasks given to him
+        base = base.filter(assigned_to=request.user)
+    tasks = list(base.filter(done=False))
+    recent_done = list(base.filter(done=True).order_by("-done_at")[:10])
     rows = [_task_row(t, request.user) for t in tasks + recent_done]
     people = sorted({r["to"] for r in rows})
     directory = [{"name": t.name, "people": [{"name": a.user.get_full_name() or a.user.get_username(), "note": a.note}
@@ -924,7 +929,11 @@ def task_events(request):
     end = day(request.GET.get("end"), today + datetime.timedelta(days=80))
     events = []
 
-    for t in Task.objects.select_related("task_type", "created_by", "assigned_to").filter(due_date__gte=start, due_date__lt=end):
+    from . import viewmode
+    cal = Task.objects.select_related("task_type", "created_by", "assigned_to").filter(due_date__gte=start, due_date__lt=end)
+    if viewmode.mine_mode(request):
+        cal = cal.filter(assigned_to=request.user)
+    for t in cal:
         row = _task_row(t, request.user)
         color = GREY if t.done else RED if t.overdue else ORANGE
         events.append({
