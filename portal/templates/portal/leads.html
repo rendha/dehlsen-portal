@@ -64,7 +64,7 @@
 <a class="chip {% if prio == 'cold' %}on{% endif %}" href="?by={{ by }}&p=cold{% if who %}&who={{ who }}{% endif %}{% if show_done %}&done=1{% endif %}">Cold</a>
 <a class="chip {% if show_done %}on{% endif %}" href="?by={{ by }}{% if who %}&who={{ who }}{% endif %}{% if prio %}&p={{ prio }}{% endif %}{% if not show_done %}&done=1{% endif %}">Include done</a>
 </div>
-{% for l in items %}<div class="lead {% if l.lost %}lost{% elif l.done %}done{% endif %}">
+{% for l in items %}{% if l.won and not l.done %}{% ifchanged l.won %}<h3 style="margin:18px 2px 8px;font-size:15px;color:var(--green)">&#10004; Won</h3>{% endifchanged %}{% endif %}<div class="lead {% if l.lost %}lost{% elif l.done %}done{% endif %}">
 <div class="b">{% if l.lost %}<span class="stt lost">Lost</span>{% elif l.done %}<span class="stt done">&#10004; Completed</span>{% else %}<span class="stt">Assigned{% if l.assigned_to %} &middot; {{ l.assigned_to.first_name|default:l.assigned_to.username }}{% endif %}</span>{% endif %}<span class="p {{ l.priority }}">{{ l.get_priority_display }}</span> {% for n in l.need_list %}<span class="tag">{{ n }}</span>{% endfor %}{% for c in l.type_chips %}<span class="tag">{{ c }}</span>{% endfor %}
 <b style="display:block;margin-top:4px">{{ l.customer_name }}{% if l.lead_no %} <small style="font-weight:500;color:var(--mut)">{{ l.lead_no }}</small>{% endif %}{% if l.loan %} <a href="{% url 'loan_detail' l.id %}" style="text-decoration:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#e8f0fe;color:#1a56b0;border:1px solid #b9cdf3">&#127974; Bank loan &middot; {{ l.loan.get_status_display }}</a>{% endif %}</b>
 <small>{% if l.phone %}<a href="tel:{{ l.phone }}">{{ l.phone }}</a>{% endif %}{% if l.phone and l.area %} · {% endif %}{{ l.area }}</small>
@@ -77,13 +77,14 @@
 <details><summary>Details ({{ l.events.all|length|add:1 }})</summary><div class="hist">
 <small>{{ l.created_at|date:"j M" }} &middot; <b>{{ l.entered_by.first_name|default:l.entered_by.username }}</b> entered the lead{% if l.assigned_to %} for {{ l.assigned_to.first_name|default:l.assigned_to.username }}{% endif %}</small>
 {% for e in l.events.all %}<small>{{ e.created_at|date:"j M" }} &middot; <b>{{ e.by.first_name|default:e.by.username|default:"Someone" }}</b> {{ e.text }}</small>{% endfor %}</div></details>
-{% if not l.lost %}<details><summary>Type{% if not l.type_chips %} (not set){% endif %}</summary><form class="upd" method="post" action="{% url 'lead_type' l.id %}">{% csrf_token %}<input type="hidden" name="next_url" value="{{ request.get_full_path }}">
-<label>Customer type</label><select name="customer_type" class="ctsel"><option value="">Not decided yet</option><option value="residential" {% if l.customer_type == "residential" %}selected{% endif %}>Residential</option><option value="commercial" {% if l.customer_type == "commercial" %}selected{% endif %}>Commercial</option><option value="industrial" {% if l.customer_type == "industrial" %}selected{% endif %}>Industrial</option></select>
-<div class="dcrbox" style="{% if l.customer_type != 'residential' %}display:none{% endif %}"><label>DCR or Non-DCR</label><select name="dcr_choice"><option value="undecided" {% if l.dcr_choice == "undecided" or not l.dcr_choice %}selected{% endif %}>Not decided yet</option><option value="dcr" {% if l.dcr_choice == "dcr" %}selected{% endif %}>DCR</option><option value="non_dcr" {% if l.dcr_choice == "non_dcr" %}selected{% endif %}>Non-DCR</option></select></div>
-<label>System type</label><select name="system_type" class="stsel"><option value="">Not decided yet</option><option value="on_grid" {% if l.system_type == "on_grid" %}selected{% endif %}>On-grid</option><option value="off_grid" {% if l.system_type == "off_grid" %}selected{% endif %}>Off-grid</option><option value="hybrid" {% if l.system_type == "hybrid" %}selected{% endif %}>Hybrid</option><option value="other" {% if l.system_type == "other" %}selected{% endif %}>Other (type it)</option></select>
-<input class="sother" name="system_other" value="{{ l.system_other }}" placeholder="Type the system type" style="{% if l.system_type != 'other' %}display:none{% endif %}">
-<button class="mini" type="submit" style="width:100%">Save type</button></form></details>{% endif %}
-{% if not l.lost and l.stage != "confirmed" %}<details><summary>Update</summary><form class="upd" method="post" action="{% url 'lead_update' l.id %}">{% csrf_token %}<input type="hidden" name="next_url" value="{{ request.get_full_path }}">
+
+{% if not l.lost and l.stage != "confirmed" %}<details><summary>Update</summary><div class="fu" style="margin:8px 0 10px;padding:10px;border-radius:12px;background:#f3f8ff;border:1px solid #cfe0f5">
+<b style="font-size:13px">&#10024; Draft a follow-up message</b>
+<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><select class="fu-lang" style="width:auto;margin:0"><option value="ml">Malayalam</option><option value="en">English</option></select>
+<button type="button" class="mini fu-go" data-url="{% url 'ai_followup' l.id %}">Write it</button></div>
+<textarea class="fu-out" rows="4" style="display:none;margin-top:8px"></textarea>
+<a class="mini fu-wa" target="_blank" rel="noopener" style="display:none;text-decoration:none;text-align:center;color:#1f7a43;font-weight:700;margin-top:6px">Open in WhatsApp</a>
+<small class="fu-msg" style="display:block;color:var(--mut);margin-top:6px"></small></div><form class="upd" method="post" action="{% url 'lead_update' l.id %}">{% csrf_token %}<input type="hidden" name="next_url" value="{{ request.get_full_path }}">
 <label>What happened?</label><select name="what"><option value="">Nothing / just a note</option><option value="call">I called</option><option value="visit">I did the site visit</option><option value="other">Other work done</option></select>
 <label>Note</label><input name="note" placeholder="What the customer said">
 <label>What comes next?</label><select name="next"><option value="">No change</option><option value="visit">Site visit</option><option value="call">Call</option><option value="quotation">Quotation</option><option value="other">Other (type)</option><option value="later">Decide later</option></select>
@@ -97,18 +98,14 @@
 <div style="display:flex;flex-direction:column;gap:6px;align-items:stretch">
 <a class="mini" style="text-decoration:none;color:var(--ink);text-align:center;font-weight:700" href="{% url 'lead_edit' l.id %}">&#9998; Edit lead / add bill</a>
 {% if l.has_visit %}<form method="post" action="{% url 'lead_unvisit' l.id %}" onsubmit="return confirm('Remove the site visit mark for {{ l.customer_name|escapejs }}?');">{% csrf_token %}<input type="hidden" name="next_url" value="{{ request.get_full_path }}"><button class="mini" type="submit" style="width:100%">&#8630; Undo site visit</button></form>{% endif %}
-{% if not l.lost and l.stage != "confirmed" %}{% if not l.has_call %}<form method="post" action="{% url 'lead_quick' l.id %}" onsubmit="return confirm('Mark {{ l.customer_name|escapejs }} as called?');">{% csrf_token %}<input type="hidden" name="what" value="call"><input type="hidden" name="next_url" value="{{ request.get_full_path }}"><button class="mini" type="submit" style="width:100%">&#10004; Called</button></form>{% endif %}
-{% if not l.has_visit %}<form method="post" action="{% url 'lead_quick' l.id %}">{% csrf_token %}<input type="hidden" name="what" value="visit"><input type="hidden" name="next_url" value="{{ request.get_full_path }}"><button class="mini" type="submit" style="width:100%">&#10004; Site visit</button></form>{% endif %}{% endif %}
-<a class="mini" style="text-decoration:none;color:var(--ink);text-align:center" href="{% url 'lead_site' l.id %}">Site details{% if l.site %} &#10004;{% endif %}</a>
+
 {% if l.map_url %}<a class="mini" style="text-decoration:none;color:#1a56b0;text-align:center;font-weight:700" target="_blank" rel="noopener" href="{{ l.map_url }}">&#128205; Open location</a>{% endif %}
-<a class="mini" style="text-decoration:none;color:var(--ink);text-align:center" href="{% url 'lead_site' l.id %}#bill">Electricity bill</a>
 <a class="mini" style="text-decoration:none;color:var(--ink);text-align:center" href="{% url 'loan_detail' l.id %}">Bank loan</a>
-{% if l.stage == "lead" and not l.done %}<a class="mini" style="text-decoration:none;color:var(--ink);text-align:center" href="/sales/new/?lead={{ l.id }}">Make quotation</a>{% endif %}
 {% if not l.lost and l.stage != "confirmed" %}<a class="mini" style="text-decoration:none;color:var(--ink);text-align:center" href="{% url 'lead_link' l.id %}">&#128279; {% if l.quotation_id %}Change{% else %}Link{% endif %} quotation</a>{% endif %}
-{% if l.stage == "quoted" or l.stage == "waiting" %}{% if not l.done %}<a class="mini" style="text-decoration:none;color:var(--ink);text-align:center" href="/sales/new/?lead={{ l.id }}">&#8635; Re-quote</a>{% endif %}{% endif %}{% if not l.lost and l.stage != "confirmed" and not l.done %}<form method="post" action="{% url 'lead_won' l.id %}" onsubmit="return confirm('Mark {{ l.customer_name|escapejs }} as WON?{% if not l.has_visit %} The site visit is not done - Riswan will be told.{% endif %}');">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="mini" type="submit" style="width:100%">Won</button></form>{% endif %}
+{% if not l.lost and l.stage != "confirmed" and not l.done %}<form method="post" action="{% url 'lead_won' l.id %}" onsubmit="return confirm('Mark {{ l.customer_name|escapejs }} as WON?{% if not l.has_visit %} The site visit is not done - Riswan will be told.{% endif %}');">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="mini" type="submit" style="width:100%">Won</button></form>{% endif %}
 {% if l.lost %}<form method="post" action="{% url 'lead_lost' l.id %}">{% csrf_token %}<input type="hidden" name="undo" value="1"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="mini" type="submit" style="width:100%">Reopen</button></form>
 {% elif not l.done and l.stage != "confirmed" %}<form method="post" action="{% url 'lead_lost' l.id %}" onsubmit="var r=prompt('Why was it lost? (price / went elsewhere / not interested)','');if(r===null){return false}this.reason.value=r;">{% csrf_token %}<input type="hidden" name="reason" value=""><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="mini" type="submit" style="width:100%">Lost</button></form>{% endif %}
-{% if not l.lost and request.user.id == l.assigned_to_id or not l.lost and request.user.id == l.assigned_to2_id %}<form method="post" action="{% url 'lead_done' l.id %}" onsubmit="return confirm('{% if l.done %}Open {{ l.customer_name|escapejs }} again?{% else %}Mark {{ l.customer_name|escapejs }} as done?{% endif %}');">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="mini" type="submit" style="width:100%;{% if not l.done %}background:#e3f5ea;border-color:#2e9e5b;color:#1f7a43;font-weight:700{% endif %}">{% if l.done %}Reopen{% else %}&#10004; Mark as done{% endif %}</button></form>{% endif %}</div>
+{% if l.done and not l.lost and request.user.id == l.assigned_to_id or l.done and not l.lost and request.user.id == l.assigned_to2_id %}<form method="post" action="{% url 'lead_done' l.id %}" onsubmit="return confirm('Open {{ l.customer_name|escapejs }} again?');">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="mini" type="submit" style="width:100%">Reopen</button></form>{% endif %}</div>
 </div>{% empty %}<p style="color:var(--mut)">No leads here.</p>{% endfor %}
 </div></div><dialog id="qd" style="border:0;border-radius:16px;padding:18px;max-width:340px;width:90%;box-shadow:0 10px 40px rgba(0,0,0,.25)">
 <h3 style="margin:0 0 4px" id="qd-name">Quotation</h3><p style="margin:0 0 12px;color:var(--mut);font-size:13px" id="qd-offer"></p>
@@ -130,9 +127,21 @@
   });
   document.getElementById("qd-x").onclick = function () { if (d.close) { d.close(); } else { d.removeAttribute("open"); } };
 })();
-</script><script>
-document.addEventListener("change", function (e) { var f = e.target.closest && e.target.closest("form.upd"); if (!f) { return; }
-  var c = f.querySelector(".ctsel"), b = f.querySelector(".dcrbox"), s = f.querySelector(".stsel"), o = f.querySelector(".sother");
-  if (c && b) { b.style.display = c.value === "residential" ? "" : "none"; } if (s && o) { o.style.display = s.value === "other" ? "" : "none"; } });
+</script>
+<script>
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest(".fu-go"); if (!b) { return; }
+  var w = b.closest(".fu"), out = w.querySelector(".fu-out"), wa = w.querySelector(".fu-wa"), msg = w.querySelector(".fu-msg");
+  b.disabled = true; msg.textContent = "Claude is writing..."; wa.style.display = "none";
+  fetch(b.dataset.url, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value }, body: JSON.stringify({ lang: w.querySelector(".fu-lang").value }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      b.disabled = false;
+      if (d.error) { msg.textContent = d.error; return; }
+      out.value = d.text; out.style.display = ""; msg.textContent = "Read it, change anything you like, then send it yourself.";
+      if (d.wa) { wa.href = d.wa; wa.style.display = "block"; out.oninput = function () { wa.href = d.wa.split("?text=")[0] + "?text=" + encodeURIComponent(out.value); }; } else { msg.textContent += " (This lead has no phone number, so copy the text.)"; }
+    })
+    .catch(function () { b.disabled = false; msg.textContent = "Could not reach the portal. Try again."; });
+});
 </script>
 {% endblock %}

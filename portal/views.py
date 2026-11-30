@@ -84,7 +84,10 @@ def leads(request):
     if not show_done:
         qs = qs.filter(done=False)
     order = {"hot": 0, "medium": 1, "cold": 2}
-    items = _attach_track(_attach_stages(sorted(qs, key=lambda l: (l.done, order[l.priority], -l.created_at.timestamp()))))
+    items = _attach_stages(list(qs))
+    for l in items:
+        l.won = l.stage == "confirmed"                 # Won leads go to the bottom, under their own heading
+    items = _attach_track(sorted(items, key=lambda l: (l.done, l.won, order[l.priority], -l.created_at.timestamp())))
     who_name = ""
     if who.isdigit() and head:
         u = User.objects.filter(pk=int(who)).first()
@@ -159,6 +162,13 @@ def _attach_track(items):
             steps.append({"label": nxt, "date": None, "by": "", "state": "pending",
                           "action": "call" if nxt == "Call" else "visit" if nxt == "Site visit" else "",
                           "url": "/sales/new/?lead=%s" % l.pk if nxt == "Quotation" else ""})
+        if l.stage not in ("confirmed", "lost") and not l.done:       # the circles replace the old buttons: a waiting Site visit and a waiting Quotation circle are always there
+            if not any(s["label"] == "Call" and s["state"] == "pending" for s in steps) and not any(e.kind == "call" for e in l.events.all()):
+                steps.append({"label": "Call", "date": None, "by": "", "state": "pending", "action": "call", "url": ""})
+            if not any(s["label"] == "Site visit" and s["state"] == "pending" for s in steps) and not any(e.kind in ("visit", "site") for e in l.events.all()):
+                steps.append({"label": "Site visit", "date": None, "by": "", "state": "pending", "action": "visit", "url": ""})
+            if not quote and not any(s["label"] == "Quotation" for s in steps):
+                steps.append({"label": "Quotation", "date": None, "by": "", "state": "pending", "action": "", "url": "/sales/new/?lead=%s" % l.pk})
         if l.done and not l.lost:
             steps.append({"label": "Completed", "date": None, "by": "", "state": "completed", "action": "", "url": ""})
         l.track = steps
@@ -594,6 +604,10 @@ def lead_new(request):
     error = ""
     values = {"customer_name": "", "phone": "", "area": "", "need_choice": "call", "other_text": "", "priority": "medium", "note": "", "assigned_to": "", "assigned_to2": "",
               "customer_type": "", "dcr_choice": "", "system_type": "", "system_other": "", "map_link": "", "site_visit_by": "", "quotation_by": "", "bank_loan": ""}
+    if request.method == "GET":          # the chat button opens this form with the details it understood (the person checks and saves)
+        for k in values:
+            if request.GET.get(k):
+                values[k] = request.GET[k].strip()[:500]
     if request.method == "POST":
         values = {k: request.POST.get(k, "").strip() for k in values}
         person = User.objects.filter(pk=values["assigned_to"], is_active=True).first() if values["assigned_to"].isdigit() else None
@@ -776,7 +790,15 @@ def sales_home(request):
     except Exception:
         pass
     return render(request, "portal/sales_home.html", {"coll": coll, "dash": dash, "rng": rng, "periods": periods,
-                                                      "is_director": _is_director(request.user), "show_collections": coll is not None})
+                                                      "is_director": _is_director(request.user), "show_collections": coll is not None, "show_summary": show_dash})
+
+
+def daily_summary(request):
+    """The morning summary for the directors: the portal's numbers, written up by Claude (see ai_summary.py)."""
+    if not (_is_director(request.user) or _is_lead_head(request.user)):
+        return redirect("home")
+    from . import ai_summary
+    return render(request, "portal/summary.html", {"s": ai_summary.build()})
 
 
 def accounts_home(request):

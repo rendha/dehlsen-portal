@@ -1,0 +1,21 @@
+{% extends "portal/base.html" %}
+{% block title %}Ask the portal · Dehlsen Energy{% endblock %}
+{% block head %}<style>.ans{white-space:pre-line;line-height:1.55;font-size:15px}.ex a{display:inline-block;margin:3px 4px 0 0;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--blue);text-decoration:none;background:#fff;cursor:pointer}</style>{% endblock %}
+{% block body %}<div class="app">
+<div class="top"><div><h1>Ask the portal</h1><small>About leads and tasks</small></div><a class="pill" href="{% url 'sales_home' %}">&lsaquo; Sales</a></div>
+<div class="card" style="max-width:640px;margin:auto">
+<form method="post">{% csrf_token %}
+<label for="q">Your question</label>
+<textarea id="q" name="q" rows="3" maxlength="500" placeholder="e.g. Which hot leads have had no follow-up for a week?" required>{{ q }}</textarea>
+<div class="ex">
+<a onclick="document.getElementById('q').value=this.textContent">Which hot leads have had no follow-up for a week?</a>
+<a onclick="document.getElementById('q').value=this.textContent">Which site visits are late, and who has them?</a>
+<a onclick="document.getElementById('q').value=this.textContent">How many leads does each person have open?</a>
+<a onclick="document.getElementById('q').value=this.textContent">Which quotations are waiting for an answer?</a>
+</div>
+<button class="btn" type="submit" style="margin-top:12px">Ask</button>
+</form>
+{% if answer %}<hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><div class="ans">{{ answer }}</div>
+<p style="margin:12px 0 0;color:var(--mut);font-size:12px">Written by Claude ({{ model }}) from the portal's leads and tasks as they are now. Check anything important in Leads.</p>{% endif %}
+{% if error %}<div class="note bad" style="margin-top:14px">{{ error }}</div>{% endif %}
+</div></div>{% endblock %}

@@ -40,6 +40,14 @@ class HomeButtonMiddleware:
                             changed = True
                 except Exception:
                     pass
+                try:                                        # the round chat button (bottom right), only when Claude is switched on
+                    from portal import ai, chatwidget
+                    end = body.lower().rfind("</body>")
+                    if ai.configured() and end != -1 and "cw-btn" not in body:
+                        body = body[:end] + chatwidget.widget(request) + body[end:]
+                        changed = True
+                except Exception:
+                    pass
                 if changed:
                     response.content = body.encode(response.charset or "utf-8")
         except Exception:                                   # never let the button break a page

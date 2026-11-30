@@ -18,6 +18,11 @@
 {% if bills %}<div class="ph">{% for pid in bills %}<div><a href="{% url 'lead_photo' lead.id pid %}" target="_blank"><img src="{% url 'lead_photo' lead.id pid %}" alt=""></a><label><input type="checkbox" name="delete" value="{{ pid }}">remove</label></div>{% endfor %}</div>{% endif %}
 <input type="file" name="bill" accept="image/*" multiple>
 <small style="color:var(--mut)">Take a photo of the customer's electricity bill (it is kept separate from the roof photos).</small>
+{% if bills %}<div id="rb" style="margin:8px 0 12px;padding:10px;border-radius:12px;background:#f3f8ff;border:1px solid #cfe0f5">
+<button type="button" class="btn w auto" id="rb-go" data-url="{% url 'ai_bill' lead.id %}" style="padding:8px 14px">&#10024; Read the bill</button>
+<small id="rb-msg" style="display:block;color:var(--mut);margin-top:6px">Claude reads the saved bill photo. Check every number against the bill.</small>
+<div id="rb-rows" style="font-size:14px;margin-top:6px"></div>
+<button type="button" class="btn auto" id="rb-save" style="display:none;margin-top:8px;padding:8px 14px">Add this to the lead's history</button></div>{% endif %}
 {% for s in slots %}<label>{{ s.label }} photo</label>
 {% if s.ids %}<div class="ph">{% for pid in s.ids %}<div><a href="{% url 'lead_photo' lead.id pid %}" target="_blank"><img src="{% url 'lead_photo' lead.id pid %}" alt=""></a><label><input type="checkbox" name="delete" value="{{ pid }}">remove</label></div>{% endfor %}</div>{% endif %}
 <input type="file" name="{{ s.field }}" accept="image/*" multiple>
@@ -53,5 +58,29 @@
       });
     })).then(function () { form.dataset.ready = "1"; form.submit(); });
   });
+})();
+</script><script>
+(function () {
+  var go = document.getElementById("rb-go"); if (!go) { return; }
+  var msg = document.getElementById("rb-msg"), rows = document.getElementById("rb-rows"), save = document.getElementById("rb-save"), note = "";
+  go.onclick = function () {
+    go.disabled = true; msg.textContent = "Claude is reading the bill..."; rows.textContent = ""; save.style.display = "none";
+    fetch(go.dataset.url, { method: "POST", headers: { "X-CSRFToken": document.querySelector("#sf [name=csrfmiddlewaretoken]").value } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        go.disabled = false;
+        if (d.error) { msg.textContent = d.error; return; }
+        msg.textContent = "Read from the bill photo - please check:";
+        d.rows.forEach(function (r) { var p = document.createElement("div"), l = document.createElement("b"); l.textContent = r.label + ": "; p.appendChild(l); p.appendChild(document.createTextNode(r.value)); rows.appendChild(p); });
+        note = d.note; save.style.display = "";
+      })
+      .catch(function () { go.disabled = false; msg.textContent = "Could not reach the portal. Try again."; });
+  };
+  save.onclick = function () {
+    var f = document.createElement("form"); f.method = "post"; f.action = "{% url 'lead_update' lead.id %}";
+    [["csrfmiddlewaretoken", document.querySelector("#sf [name=csrfmiddlewaretoken]").value], ["note", note], ["next_url", "/leads/"]].forEach(function (kv) {
+      var i = document.createElement("input"); i.type = "hidden"; i.name = kv[0]; i.value = kv[1]; f.appendChild(i); });
+    document.body.appendChild(f); f.submit();
+  };
 })();
 </script>{% endblock %}

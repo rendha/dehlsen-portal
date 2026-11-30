@@ -1,0 +1,16 @@
+{% extends "portal/base.html" %}
+{% block title %}Daily summary · Dehlsen Energy{% endblock %}
+{% block head %}<style>
+.sum{white-space:pre-line;line-height:1.55;font-size:15px}
+details.f{margin-top:12px}details.f summary{cursor:pointer;color:var(--blue);font-size:13px}
+details.f pre{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;background:#f4f7fb;border-radius:10px;padding:10px;color:#1d2733}
+</style>{% endblock %}
+{% block body %}<div class="app">
+<div class="top"><div><h1>Daily summary</h1><small>{{ s.at|date:"j M, H:i" }}</small></div><a class="pill" href="{% url 'sales_home' %}">&lsaquo; Sales</a></div>
+<div class="card">
+{% if s.text %}<div class="sum">{{ s.text }}</div>
+<p style="margin:12px 0 0;color:var(--mut);font-size:12px">Written by Claude ({{ s.model }}) from today's portal numbers. Open the numbers below to check any line.</p>
+{% else %}<p style="margin:0 0 8px"><b>The numbers are ready, but the written summary is not.</b></p>
+<p style="margin:0;color:var(--mut);font-size:13px">{{ s.error }}</p>{% endif %}
+<details class="f"{% if not s.text %} open{% endif %}><summary>The numbers</summary><pre>{{ s.facts }}</pre></details>
+</div></div>{% endblock %}
