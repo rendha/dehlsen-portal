@@ -708,7 +708,7 @@ class BankLoan(models.Model):
 
 class GalleryProject(models.Model):
     """One installation shown in the Sales gallery.  The grid shows its cover photo; tapping it opens all its photos."""
-    KINDS = [("home", "House"), ("flat", "Flat / Apartment"), ("commercial", "Commercial"), ("industrial", "Industrial"), ("other", "Other")]
+    KINDS = [("home", "Residential"), ("flat", "Flat / Apartment"), ("commercial", "Commercial"), ("industrial", "Industrial"), ("other", "Other")]
     title = models.CharField(max_length=120, blank=True)
     place = models.CharField(max_length=100, blank=True)
     capacity = models.CharField("capacity", max_length=30, blank=True, help_text="for example 5 kW")
