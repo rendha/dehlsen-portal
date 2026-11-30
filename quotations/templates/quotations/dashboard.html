@@ -216,9 +216,10 @@
     </form>
 
     {% if show_team %}<div style="display:flex;background:#fff;border-radius:12px;padding:4px;margin:0 0 14px;box-shadow:0 2px 8px rgba(0,0,0,.06)">
-        {% for c, label in periods %}<a href="?p={{ c }}" style="flex:1;text-align:center;padding:10px 4px;border-radius:9px;text-decoration:none;font-weight:bold;font-size:14px;{% if c == period %}background:#3B73B9;color:#fff{% else %}color:#6b7280{% endif %}">{{ label }}</a>{% endfor %}
+        {% for c, label in periods %}<a href="?p={{ c }}" style="flex:1;text-align:center;padding:10px 2px;border-radius:9px;text-decoration:none;font-weight:bold;font-size:12.5px;{% if c == period %}background:#3B73B9;color:#fff{% else %}color:#6b7280{% endif %}">{{ label }}</a>{% endfor %}
     </div>{% endif %}
 
+    {% if own_only %}<p style="margin:0 0 12px;color:#6b7280;font-size:13.5px">Showing only your own quotations.</p>{% endif %}
     <!-- TOTAL OF EVERYBODY -->
     <div class="stats{% if show_rates %} five{% endif %}">
         <div class="stat"><div class="stat-card">

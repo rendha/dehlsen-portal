@@ -167,7 +167,7 @@
         {% endif %}
     </div>
 
-    {% if period_cards %}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px">
+    {% if period_cards %}<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 14px">
         {% for c in period_cards %}<div style="background:#fff;border-radius:12px;padding:12px 8px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.06)"><div style="color:#6b7280;font-size:12px">{{ c.label }}</div><div style="font-size:20px;font-weight:bold;color:#3B73B9">{{ c.t.count }}</div><div style="font-size:12px;color:#6b7280">quotations</div><div style="font-weight:bold;font-size:13.5px;margin-top:2px">{{ c.t.value_display }}</div><div style="font-size:12px;color:#6b7280">{{ c.t.kw_display }}</div></div>{% endfor %}
     </div>{% endif %}
     <div class="count" style="margin:-6px 0 12px">Totals count one quotation per client ({{ totals.clients }} client{{ totals.clients|pluralize }}, {{ totals.count }} quotation{{ totals.count|pluralize }}).</div>

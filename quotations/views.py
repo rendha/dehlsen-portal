@@ -950,13 +950,21 @@ def dashboard(request):
     from . import team as _team
     quotations = list(Quotation.objects.order_by("-created_at"))
     show_team = _team.allowed(request)
-    period = request.GET.get("p") if (show_team and request.GET.get("p") in ("today", "week", "month")) else ""
+    period = request.GET.get("p") if (show_team and request.GET.get("p") in ("today", "week", "month", "lastmonth")) else ""
     if period:                                         # directors: the totals and the people below show only this period
         first, last = _team.span(period, _team.datetime.now(_team.INDIA).date())
         quotations = _team._rows(quotations, first, last)
+    own_only = False
+    user = getattr(request, "user", None)
+    if not show_team and getattr(user, "is_authenticated", False):      # staff, and directors in My view: only the quotations that are theirs
+        me = _staff_name(user)
+        mine_key = stats.name_key(me)
+        if mine_key:
+            quotations = [q for q in quotations if stats.name_key(q.customer_name) == mine_key or stats.name_key(getattr(q, "prepared_by", "")) == mine_key]
+            own_only = True
     rows = stats.rows_of(quotations)
     return render(request, "quotations/dashboard.html", {
-        "period": period, "periods": [("", "All time")] + _team.PERIODS,
+        "period": period, "own_only": own_only, "periods": [("", "All time")] + _team.PERIODS,
         "quotations": quotations,
         "totals": stats.format_summary(stats.summarize_clients(rows)),
         "people": stats.people(rows),

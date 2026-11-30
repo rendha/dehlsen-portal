@@ -1,5 +1,5 @@
 """Team report for the directors: how many quotations, for how much, each person made today / this week / this month.
-/quotations/team/?p=today|week|month   and   &name=<person>  for one person (his three periods side by side and his quotations).
+/quotations/team/?p=today|week|month|lastmonth   and   &name=<person>  for one person (his three periods side by side and his quotations).
 No passkey: a signed-in director (or anybody who has entered the admin passkey) opens it.  It shows counts, kW and value - never profit or rates."""
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -11,7 +11,7 @@ from . import dashboard_stats as stats
 from .models import Quotation
 
 INDIA = ZoneInfo("Asia/Kolkata")
-PERIODS = [("today", "Today"), ("week", "This week"), ("month", "This month")]
+PERIODS = [("today", "Today"), ("week", "This week"), ("month", "This month"), ("lastmonth", "Last month")]
 
 
 def allowed(request):
@@ -33,6 +33,9 @@ def span(code, today):
         return today - timedelta(days=today.weekday()), today
     if code == "month":
         return today.replace(day=1), today
+    if code == "lastmonth":                          # the whole previous calendar month
+        end = today.replace(day=1) - timedelta(days=1)
+        return end.replace(day=1), end
     return today, today
 
 
@@ -46,7 +49,7 @@ def team_report(request):
     if not allowed(request):
         return redirect(reverse("quotation_dashboard"))
     today = datetime.now(INDIA).date()
-    code = request.GET.get("p") if request.GET.get("p") in ("today", "week", "month") else "today"
+    code = request.GET.get("p") if request.GET.get("p") in ("today", "week", "month", "lastmonth") else "today"
     first, last = span(code, today)
     allq = list(Quotation.objects.order_by("-created_at"))
     inside = _rows(allq, first, last)
