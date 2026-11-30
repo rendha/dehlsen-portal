@@ -634,7 +634,7 @@ def lead_site(request, pk):
     return render(request, "portal/lead_site.html", {"lead": obj, "fields": fields, "photos": photos, "bills": bills, "slots": slots, "then": then})
 
 
-FEASIBILITY_URL = "https://ekiran.kseb.in/"      # the government site where feasibility is checked; change it with the FEASIBILITY_URL setting on Render
+FEASIBILITY_URL = "https://wss.kseb.in/selfservices/reCap"      # the government site where feasibility is checked; change it with the FEASIBILITY_URL setting on Render
 
 
 def lead_feasibility(request, pk):
