@@ -9,7 +9,8 @@ from django.utils import timezone
 from . import notify
 from .models import Task, TaskType
 
-KINDS = (("site", "Site visit", "site_visit_by"), ("quote", "Quotation", "quotation_by"))
+KINDS = (("site", "Site visit", "site_visit_by"), ("quote", "Quotation", "quotation_by"), ("follow", "Follow up", "follow_up_on"), ("call", "Call", "call_by"))
+WHO = {"site": "site_who", "quote": "quote_who", "follow": "follow_who", "call": "call_who"}
 SOON_DAYS = 2
 
 
@@ -17,7 +18,7 @@ def tag(lead, kind):
     return "[lead:%d:%s]" % (lead.pk, kind)
 
 
-_TAG = re.compile(r"\[lead:(\d+):(site|quote)\]")
+_TAG = re.compile(r"\[lead:(\d+):(site|quote|follow|call)\]")
 
 
 def lead_of_task(task):
@@ -46,6 +47,10 @@ def quote_done(lead):
 
 
 def is_done(lead, kind):
+    if kind == "call":
+        return any(e.kind == "call" for e in lead.events.all())
+    if kind == "follow":
+        return False                     # a follow-up is finished by logging a call / visit / quotation (the date is then cleared)
     return site_done(lead) if kind == "site" else quote_done(lead)
 
 
@@ -61,20 +66,23 @@ def status(lead, today=None):
             out.append({"label": label, "date": d, "state": "done", "text": "%s done" % label})
             continue
         left = (d - today).days
+        w = getattr(lead, WHO[kind])
+        by = (" \u00b7 " + (w.first_name or w.username)) if w else ""
         if left < 0:
-            out.append({"label": label, "date": d, "state": "late", "text": "%s %d day%s late" % (label, -left, "" if left == -1 else "s")})
+            out.append({"label": label, "date": d, "state": "late", "text": "%s %d day%s late%s" % (label, -left, "" if left == -1 else "s", by)})
         elif left <= SOON_DAYS:
-            out.append({"label": label, "date": d, "state": "soon", "text": "%s by %s (%s)" % (label, d.strftime("%d %b"), "today" if left == 0 else "tomorrow" if left == 1 else "in %d days" % left)})
+            out.append({"label": label, "date": d, "state": "soon", "text": "%s by %s (%s)%s" % (label, d.strftime("%d %b"), "today" if left == 0 else "tomorrow" if left == 1 else "in %d days" % left, by)})
         else:
-            out.append({"label": label, "date": d, "state": "ok", "text": "%s by %s" % (label, d.strftime("%d %b"))})
+            out.append({"label": label, "date": d, "state": "ok", "text": "%s by %s%s" % (label, d.strftime("%d %b"), by)})
     return out
 
 
 def sync_tasks(lead, actor=None):
     """Make the Tasks match the lead: one open task per person who has the lead and per date; dates removed or lead lost/done = tasks removed;
     site visit done / quotation made = tasks ticked.  Safe to call any number of times."""
-    people = [p for p in (lead.assigned_to, lead.assigned_to2) if p]
+    default_people = [p for p in (lead.assigned_to, lead.assigned_to2) if p]
     for kind, label, field in KINDS:
+        people = [getattr(lead, WHO[kind])] if getattr(lead, WHO[kind]) else default_people
         t = tag(lead, kind)
         date = getattr(lead, field)
         open_tasks = list(Task.objects.filter(details__contains=t, done=False))
@@ -110,9 +118,9 @@ def daily(dry=False, say=print):
     from django.contrib.auth import get_user_model
     from .models import Lead
     today = timezone.localdate()
-    late = {"site": 0, "quote": 0}
+    late = {"site": 0, "quote": 0, "follow": 0, "call": 0}
     sent = 0
-    for lead in Lead.objects.filter(lost=False, done=False).select_related("assigned_to", "assigned_to2", "entered_by").prefetch_related("events"):
+    for lead in Lead.objects.filter(lost=False, done=False).select_related("assigned_to", "assigned_to2", "entered_by", "call_who", "site_who", "quote_who", "follow_who").prefetch_related("events"):
         for kind, label, field in KINDS:
             d = getattr(lead, field)
             if not d or is_done(lead, kind):
@@ -122,7 +130,7 @@ def daily(dry=False, say=print):
                 late[kind] += 1
             if left in (1, 0, -1, -3, -7):
                 when = "tomorrow" if left == 1 else "today" if left == 0 else "%d day%s late" % (-left, "" if left == -1 else "s")
-                for person in {u.id: u for u in (lead.assigned_to, lead.assigned_to2) if u}.values():
+                for person in {u.id: u for u in ([getattr(lead, WHO[kind])] if getattr(lead, WHO[kind]) else [lead.assigned_to, lead.assigned_to2]) if u}.values():
                     say("   lead date -> %s: %s %s (%s)" % (person.username, label, lead.customer_name, when))
                     sent += 1
                     if not dry:

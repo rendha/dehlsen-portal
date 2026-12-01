@@ -111,7 +111,7 @@ def collect(days=1):
     for x in wait[:6]:
         out.append("  - %s, %d days, Rs %s, with %s" % (x["name"], x["days"], x["amt"] or "?", x["who"]))
 
-    late = {"Site visit": [], "Quotation": []}
+    late = {"Site visit": [], "Quotation": [], "Follow up": [], "Call": []}
     for l in leads:
         for d in lead_dates.status(l, today):
             if d["state"] == "late":

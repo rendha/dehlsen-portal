@@ -52,7 +52,7 @@ def leads(request):
     head = _is_lead_head(request.user) and not viewmode.mine_mode(request)       # a director in My view sees only his own leads
     by = "assigned" if request.GET.get("by") == "assigned" else "entered"
     field = "assigned_to_id" if by == "assigned" else "entered_by_id"
-    base = Lead.objects.select_related("entered_by", "assigned_to", "assigned_to2", "site", "loan", "campaign").prefetch_related("events__by")
+    base = Lead.objects.select_related("entered_by", "assigned_to", "assigned_to2", "site", "loan", "campaign", "call_who", "site_who", "quote_who", "follow_who").prefetch_related("events__by")
     who = request.GET.get("who", "")
     prio = request.GET.get("p", "")
     if prio not in ("hot", "medium", "cold"):
@@ -179,6 +179,8 @@ def _attach_track(items):
         if l.done and not l.lost:
             steps.append({"label": "Completed", "date": None, "by": "", "state": "completed", "action": "", "url": ""})
         l.track = steps
+        l.plan_rows = [("call", "Call by", l.call_by, l.call_who_id), ("site", "Site visit", l.site_visit_by, l.site_who_id),
+                       ("quote", "Quotation", l.quotation_by, l.quote_who_id), ("follow", "Follow up", l.follow_up_on, l.follow_who_id)]
         l.has_call, l.has_visit = seen["call"] > 0, seen["visit"] > 0 or any(e.kind == "site" for e in l.events.all())
     return items
 
@@ -263,12 +265,26 @@ def _attach_stages(items):
 def _lead_log(lead, actor, kind, text, alert=True):
     """Adds a line to the lead's history and tells the person who entered the lead (unless he did it himself)."""
     LeadEvent.objects.create(lead=lead, by=actor, kind=kind, text=text[:400])
+    if kind in ("call", "visit", "site", "other", "quoted") and lead.follow_up_on:        # the follow-up happened: its date and task go
+        try:
+            from . import lead_dates
+            Lead.objects.filter(pk=lead.pk).update(follow_up_on=None)
+            lead.follow_up_on = None
+            lead_dates.sync_tasks(Lead.objects.prefetch_related("events").get(pk=lead.pk), actor)
+        except Exception:
+            pass
     if kind in ("visit", "site"):                     # the site visit is done: its due-date task (and Riswan's "won, visit not done" task) is ticked
         try:
             from .models import Task
             Task.objects.filter(details__contains="[lead:%d:won]" % lead.pk, done=False).update(done=True, done_at=timezone.now())
         except Exception:
             pass
+        try:
+            from . import lead_dates
+            lead_dates.sync_tasks(Lead.objects.prefetch_related("events").get(pk=lead.pk), actor)
+        except Exception:
+            pass
+    if kind == "call" and lead.call_by:                # the call is made: its call-by task is ticked
         try:
             from . import lead_dates
             lead_dates.sync_tasks(Lead.objects.prefetch_related("events").get(pk=lead.pk), actor)
@@ -701,6 +717,51 @@ def lead_photo(request, pk, photo_id):
 
 
 @require_POST
+def lead_plan(request, pk):
+    """Plan the steps of a lead: for Call / Site visit / Quotation / Follow up a date and who does it (empty = the people who have the lead)."""
+    from . import lead_dates
+    obj = get_object_or_404(Lead, pk=pk)
+    if not (_is_lead_head(request.user) or request.user.id in (obj.entered_by_id, obj.assigned_to_id, obj.assigned_to2_id)):
+        return redirect("leads")
+    P = request.POST
+    notes = []
+    for kind, label, field in lead_dates.KINDS:
+        when = lead_dates.parse(P.get("date_" + kind, ""))
+        raw = P.get("who_" + kind, "")
+        person = User.objects.filter(pk=int(raw), is_active=True).first() if raw.isdigit() else None
+        if getattr(obj, field) != when or getattr(obj, lead_dates.WHO[kind]) != person:
+            setattr(obj, field, when)
+            setattr(obj, lead_dates.WHO[kind], person)
+            notes.append("%s %s%s" % (label.lower(), when.strftime("%d %b") if when else "date removed", (" - " + _person(person)) if person and when else ""))
+    if notes:
+        obj.save()
+        _lead_log(obj, request.user, "note", "planned: " + "; ".join(notes), alert=False)
+        try:
+            lead_dates.sync_tasks(Lead.objects.prefetch_related("events").get(pk=obj.pk), request.user)
+        except Exception:
+            pass
+    return redirect(request.POST.get("next") if (request.POST.get("next") or "").startswith("/leads/") else "leads")
+
+
+@require_POST
+def lead_followup(request, pk):
+    """Sets (or, with an empty date, clears) the date this lead is to be followed up again; it makes a task and alerts like the other lead dates."""
+    from . import lead_dates
+    obj = get_object_or_404(Lead, pk=pk)
+    if not (_is_lead_head(request.user) or request.user.id in (obj.entered_by_id, obj.assigned_to_id, obj.assigned_to2_id)):
+        return redirect("leads")
+    when = lead_dates.parse(request.POST.get("on", ""))
+    obj.follow_up_on = when
+    obj.save(update_fields=["follow_up_on"])
+    _lead_log(obj, request.user, "note", ("set the follow-up for %s" % when.strftime("%d %b %Y")) if when else "removed the follow-up date", alert=False)
+    try:
+        lead_dates.sync_tasks(Lead.objects.prefetch_related("events").get(pk=obj.pk), request.user)
+    except Exception:
+        pass
+    return redirect(request.POST.get("next") if (request.POST.get("next") or "").startswith("/leads/") else "leads")
+
+
+@require_POST
 def lead_lost(request, pk):
     obj = get_object_or_404(Lead, pk=pk)
     if not (_is_lead_head(request.user) or request.user.id in (obj.entered_by_id, obj.assigned_to_id, obj.assigned_to2_id)):
@@ -834,7 +895,7 @@ def lead_new(request):
     people = [u for u in User.objects.filter(is_active=True).order_by("first_name", "username")]
     error = ""
     values = {"customer_name": "", "phone": "", "area": "", "need_choice": "call", "other_text": "", "priority": "medium", "note": "", "assigned_to": "", "assigned_to2": "",
-              "customer_type": "", "dcr_choice": "", "system_type": "", "system_other": "", "map_link": "", "site_visit_by": "", "quotation_by": "", "bank_loan": "", "bda_name": "", "campaign_name": ""}
+              "customer_type": "", "dcr_choice": "", "system_type": "", "system_other": "", "map_link": "", "site_visit_by": "", "quotation_by": "", "call_by": "", "bank_loan": "", "bda_name": "", "campaign_name": ""}
     if request.method == "GET":          # the chat button opens this form with the details it understood (the person checks and saves)
         for k in values:
             if request.GET.get(k):
@@ -865,10 +926,10 @@ def lead_new(request):
                                        need=need, need_other=values["other_text"] if need == "other" else "", priority=values["priority"], note=values["note"],
                                        entered_by=request.user, assigned_to=person, assigned_to2=person2)
             from . import lead_dates
-            lead.site_visit_by, lead.quotation_by = lead_dates.parse(values["site_visit_by"]), lead_dates.parse(values["quotation_by"])
+            lead.site_visit_by, lead.quotation_by, lead.call_by = lead_dates.parse(values["site_visit_by"]), lead_dates.parse(values["quotation_by"]), lead_dates.parse(values["call_by"])
             lead.next_step = _auto_next(lead)
-            lead.save(update_fields=["next_step", "site_visit_by", "quotation_by"])
-            if lead.site_visit_by or lead.quotation_by:
+            lead.save(update_fields=["next_step", "site_visit_by", "quotation_by", "call_by"])
+            if lead.site_visit_by or lead.quotation_by or lead.call_by:
                 try:
                     lead_dates.sync_tasks(lead, request.user)
                 except Exception:
@@ -926,6 +987,7 @@ def lead_edit(request, pk):
               "customer_type": obj.customer_type, "dcr_choice": obj.dcr_choice, "system_type": obj.system_type, "system_other": obj.system_other,
               "map_link": obj.map_link, "site_visit_by": obj.site_visit_by.isoformat() if obj.site_visit_by else "",
               "quotation_by": obj.quotation_by.isoformat() if obj.quotation_by else "",
+              "call_by": obj.call_by.isoformat() if obj.call_by else "",
               "bank_loan": "1" if BankLoan.objects.filter(lead=obj).exists() else "", "bda_name": obj.bda_name,
               "campaign_name": obj.campaign.name if obj.campaign_id else ""}
     if request.method == "POST":
@@ -955,7 +1017,7 @@ def lead_edit(request, pk):
             obj.map_link, obj.customer_name, obj.phone, obj.area = values["map_link"][:500], values["customer_name"], values["phone"], values["area"]
             obj.need, obj.need_other, obj.priority, obj.note = need, values["other_text"] if need == "other" else "", values["priority"], values["note"]
             obj.assigned_to, obj.assigned_to2 = person, person2
-            obj.site_visit_by, obj.quotation_by = lead_dates.parse(values["site_visit_by"]), lead_dates.parse(values["quotation_by"])
+            obj.site_visit_by, obj.quotation_by, obj.call_by = lead_dates.parse(values["site_visit_by"]), lead_dates.parse(values["quotation_by"]), lead_dates.parse(values["call_by"])
             obj.save()
             for pid in request.POST.getlist("delete_bill"):
                 if pid.isdigit():

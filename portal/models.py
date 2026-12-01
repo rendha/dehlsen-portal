@@ -177,6 +177,12 @@ class Lead(models.Model):
     map_link = models.CharField("Google Maps location", max_length=500, blank=True, help_text="A Google Maps link, or latitude,longitude, or an address (optional)")
     site_visit_by = models.DateField("site visit by", null=True, blank=True, help_text="The date the site visit must be done by (optional)")
     quotation_by = models.DateField("quotation by", null=True, blank=True, help_text="The date the quotation must be given by (optional)")
+    follow_up_on = models.DateField("follow up on", null=True, blank=True, help_text="The date to follow this lead up again (cleared when a call, visit or quotation is logged)")
+    call_by = models.DateField("call by", null=True, blank=True)
+    call_who = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="Who makes the call (empty = the people who have the lead)")
+    site_who = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="Who does the site visit (empty = the people who have the lead)")
+    quote_who = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="Who makes the quotation (empty = the people who have the lead)")
+    follow_who = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="Who follows up (empty = the people who have the lead)")
     lead_no = models.CharField("lead ID", max_length=20, blank=True, db_index=True, help_text="Filled automatically, e.g. L26-27/0012")
     FEAS = [("", "Not checked"), ("ok", "Feasible"), ("issue", "Not feasible / problem")]
     feas_status = models.CharField("feasibility", max_length=10, choices=FEAS, blank=True, default="")

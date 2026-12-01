@@ -8,20 +8,21 @@
 .seg input:checked+label.medium{background:#fff3e0;border-color:#E8730C;color:#b35a08}
 .seg input:checked+label.hot{background:#fde8e8;border-color:#d64545;color:#b02f2f}
 .seg input:checked+label.plain{background:#eef3fa;border-color:var(--blue);color:var(--blue)}
+#subdet>summary::-webkit-details-marker,#vbox>summary::-webkit-details-marker{display:none}
 </style>{% endblock %}
 {% block body %}<div class="app">
 <div class="top"><div><h1>{% if editing %}Edit lead{% else %}Add a lead{% endif %}</h1><small>Who to call or visit, and how important</small></div><a class="pill" href="{% url 'leads' %}">&lsaquo; Back</a></div>
-{% if not editing %}<div class="card" id="vbox" style="max-width:560px;margin:0 auto 14px;background:#f3f8ff;border:1px solid #cfe0f5">
-<b>&#127908; Say it or type it</b>
-<small style="display:block;color:var(--mut);margin:2px 0 8px">Example: &ldquo;New lead Sameer, 9876543210, Feroke, 5 kW, hot, give it to Hari&rdquo; - Malayalam or English. Dehlsen Bot fills the form below; you check it and save.</small>
-<textarea id="vt" rows="3" placeholder="Speak with the microphone, or type here"></textarea>
+{% if not editing %}<details class="card" id="vbox" style="max-width:560px;margin:0 auto 14px;padding:0;background:#f3f8ff;border:1px solid #cfe0f5">
+<summary style="list-style:none;cursor:pointer;padding:12px 16px;font-weight:700;color:var(--blue)">&#127908; Fill by speaking or typing</summary>
+<div style="padding:0 16px 14px">
+<textarea id="vt" rows="2" placeholder="e.g. New lead Sameer, 9876543210, Feroke, 5 kW, hot, give it to Hari"></textarea>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
 <select id="vl" style="width:auto;margin:0"><option value="ml-IN">Malayalam</option><option value="en-IN">English</option></select>
 <button type="button" class="btn w auto" id="vm" style="padding:9px 14px">&#127908; Speak</button>
 <button type="button" class="btn auto" id="vg" style="padding:9px 14px">&#10024; Fill the form</button></div>
 <div id="vs" style="font-size:13px;color:var(--mut);margin-top:8px"></div>
-<div id="vq" style="font-size:14px;font-weight:600;color:#b35a08;margin-top:6px"></div>
-</div>{% endif %}
+<div id="vq" style="font-size:14px;font-weight:600;color:var(--blue);margin-top:6px"></div>
+</div></details>{% endif %}
 <div class="card" style="max-width:560px;margin:auto">
 {% if error %}<div class="note bad">{{ error }}</div>{% endif %}
 <form method="post" enctype="multipart/form-data" id="nf">{% csrf_token %}
@@ -31,6 +32,14 @@
 <input id="ph" name="phone" type="tel" inputmode="tel" value="{{ values.phone }}">
 <label for="ar">Place</label>
 <input id="ar" name="area" value="{{ values.area }}" placeholder="Area / town">
+<label>Who handles this lead?</label>
+<div class="seg two"><input type="radio" name="handler" id="hm" value="me" {% if not values.assigned_to or values.assigned_to == request.user.id|stringformat:"s" and not values.assigned_to2 %}checked{% endif %}><label class="plain" for="hm">Me</label><input type="radio" name="handler" id="ho" value="other" {% if values.assigned_to and values.assigned_to != request.user.id|stringformat:"s" or values.assigned_to2 %}checked{% endif %}><label class="plain" for="ho">Someone else</label></div>
+<div id="hbox">
+<label for="to">Give this lead to</label>
+<select id="to" name="assigned_to" required><option value="">Choose a person…</option>{% for p in people %}<option value="{{ p.id }}" {% if values.assigned_to == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+<label for="to2">Second person (optional)</label>
+<select id="to2" name="assigned_to2"><option value="">Nobody</option>{% for p in people %}<option value="{{ p.id }}" {% if values.assigned_to2 == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+</div>
 <label for="nc">What should be done?</label>
 <select id="nc" name="need_choice" required>
 <option value="call" {% if values.need_choice == "call" %}selected{% endif %}>Call</option>
@@ -63,9 +72,16 @@
 </div>
 <label>Bank loan customer</label>
 <div class="seg two"><input type="radio" name="bank_loan" id="bl1" value="1" {% if values.bank_loan %}checked{% endif %}><label class="plain" for="bl1">Yes</label><input type="radio" name="bank_loan" id="bl0" value="" {% if not values.bank_loan %}checked{% endif %}><label class="plain" for="bl0">No</label></div>
-<div id="subbox" style="background:#f3f8ff;border:1px solid #cfe0f5;border-radius:12px;padding:4px 14px;margin:0 0 12px">
+<label>BDA lead</label>
+<div class="seg two"><input type="radio" name="has_bda" id="bd1" value="1" {% if values.bda_name %}checked{% endif %}><label class="plain" for="bd1">Yes</label><input type="radio" name="has_bda" id="bd0" value="0" {% if not values.bda_name %}checked{% endif %}><label class="plain" for="bd0">No</label></div>
+<div id="bdw" style="display:none"><input id="bda" name="bda_name" value="{{ values.bda_name }}" maxlength="120" list="bdalist" placeholder="Pick or type the BDA's name" autocomplete="off"><datalist id="bdalist">{% for b in bdas %}<option value="{{ b }}">{% endfor %}</datalist></div>
+<label>Campaign lead</label>
+<div class="seg two"><input type="radio" name="has_camp" id="cm1" value="1" {% if values.campaign_name %}checked{% endif %}><label class="plain" for="cm1">Yes</label><input type="radio" name="has_camp" id="cm0" value="0" {% if not values.campaign_name %}checked{% endif %}><label class="plain" for="cm0">No</label></div>
+<div id="cpw" style="display:none"><input id="camp" name="campaign_name" value="{{ values.campaign_name }}" maxlength="120" list="camplist" placeholder="Pick or type the campaign" autocomplete="off"><datalist id="camplist">{% for c in campaign_names %}<option value="{{ c }}">{% endfor %}</datalist></div>
+<details id="subdet" style="margin:14px 0 4px"><summary style="list-style:none;cursor:pointer;text-align:center;border:2px solid var(--blue);border-radius:12px;padding:12px;font-weight:700;color:var(--blue);background:#fff">&#128193; Documents</summary>
+<div style="margin-top:8px"><div id="subbox" style="background:#f3f8ff;border:1px solid #cfe0f5;border-radius:12px;padding:4px 14px;margin:0 0 12px">
 <div id="subttl" style="font-weight:700;color:var(--blue);padding:10px 0 4px">MNRE checklist</div>
-<style>.sr{border-top:1px solid #dce8f6;padding:9px 0}.sr .h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:var(--ink)}.sr .h small{color:var(--mut);font-size:12.5px;margin-right:auto;text-align:right;flex:1}.sp{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--blue);background:#fff;color:var(--blue);font-size:20px;line-height:1;font-weight:700;cursor:pointer;padding:0}.sr .sv{margin-top:6px}.sr .sv input{margin:0}</style>
+<style>#subbox{counter-reset:sn}.sr{counter-increment:sn}.sr .h>span::before{content:counter(sn) ". ";color:var(--blue);font-weight:700}.sr{border-top:1px solid #dce8f6;padding:9px 0}.sr .h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:var(--ink)}.sr .h small{color:var(--mut);font-size:12.5px;margin-right:auto;text-align:right;flex:1}.sp{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--blue);background:#fff;color:var(--blue);font-size:20px;line-height:1;font-weight:700;cursor:pointer;padding:0}.sr .sv{margin-top:6px}.sr .sv input{margin:0}</style>
 <div class="sr"><div class="h"><span>Contact number</span><small id="sm-phone"></small><button type="button" class="sp" id="sp-phone">+</button></div></div>
 <div class="sr"><div class="h"><span>Electricity bill</span><small id="sm-bill">{% if bills %}Added{% endif %}</small><button type="button" class="sp" id="sp-bill" style="{% if bills %}display:none{% endif %}">+</button></div></div>
 <div class="sr"><div class="h"><span>Google map location</span><small id="sm-map"></small><button type="button" class="sp" id="sp-map">+</button></div></div>
@@ -77,17 +93,12 @@
 <div class="sr fo"><div class="h"><span>Job status</span><button type="button" class="sp" data-open="sv-job">+</button></div><div class="sv" id="sv-job" style="{% if not sub.job %}display:none{% endif %}"><input name="sub_job" value="{{ sub.job }}" maxlength="120" list="joblist" placeholder="e.g. Government, Private, Business, Retired" autocomplete="off"><datalist id="joblist"><option value="Government"><option value="Private"><option value="Business"><option value="Self-employed"><option value="Retired"><option value="Not working"></datalist></div></div>
 <div class="sr"><div class="h"><span>Email</span><button type="button" class="sp" data-open="sv-email">+</button></div><div class="sv" id="sv-email" style="{% if not sub.email %}display:none{% endif %}"><input name="sub_email" type="email" value="{{ sub.email }}" maxlength="120" placeholder="name@example.com"></div></div>
 {% include "portal/_subsidy_photo.html" with key="tax" label="Land tax receipt" ids=doc_ids.tax full=1 %}
-</div>
-<label>BDA lead</label>
-<div class="seg two"><input type="radio" name="has_bda" id="bd1" value="1" {% if values.bda_name %}checked{% endif %}><label class="plain" for="bd1">Yes</label><input type="radio" name="has_bda" id="bd0" value="0" {% if not values.bda_name %}checked{% endif %}><label class="plain" for="bd0">No</label></div>
-<div id="bdw" style="display:none"><input id="bda" name="bda_name" value="{{ values.bda_name }}" maxlength="120" list="bdalist" placeholder="Pick or type the BDA's name" autocomplete="off"><datalist id="bdalist">{% for b in bdas %}<option value="{{ b }}">{% endfor %}</datalist></div>
-<label>Campaign lead</label>
-<div class="seg two"><input type="radio" name="has_camp" id="cm1" value="1" {% if values.campaign_name %}checked{% endif %}><label class="plain" for="cm1">Yes</label><input type="radio" name="has_camp" id="cm0" value="0" {% if not values.campaign_name %}checked{% endif %}><label class="plain" for="cm0">No</label></div>
-<div id="cpw" style="display:none"><input id="camp" name="campaign_name" value="{{ values.campaign_name }}" maxlength="120" list="camplist" placeholder="Pick or type the campaign" autocomplete="off"><datalist id="camplist">{% for c in campaign_names %}<option value="{{ c }}">{% endfor %}</datalist></div>
-<label for="to">Give this lead to</label>
-<select id="to" name="assigned_to" required><option value="">Choose a person…</option>{% for p in people %}<option value="{{ p.id }}" {% if values.assigned_to == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
-<label for="to2">Second person (optional)</label>
-<select id="to2" name="assigned_to2"><option value="">Nobody</option>{% for p in people %}<option value="{{ p.id }}" {% if values.assigned_to2 == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+<div style="display:flex;gap:8px;align-items:center;padding:12px 0 6px;border-top:1px solid #dce8f6"><select id="shl" style="width:auto;margin:0"><option value="ml">Malayalam</option><option value="en">English</option></select><button type="button" class="btn w" id="shb" style="margin:0;flex:1">Share the list with the customer</button></div>
+<small id="shm" style="display:block;color:var(--mut);padding-bottom:8px"></small>
+</div></div></details>
+<small style="display:block;color:var(--mut);margin:2px 0 6px">Pick the dates the steps must be done by. Each makes a task and phone alerts for whoever handles it.</small>
+<label for="cb">Call by (optional date)</label>
+<input id="cb" type="date" name="call_by" value="{{ values.call_by }}">
 <label for="svb">Site visit by (optional date)</label>
 <input id="svb" type="date" name="site_visit_by" value="{{ values.site_visit_by }}">
 <label for="qtb">Quotation by (optional date)</label>
@@ -210,5 +221,51 @@ function useMyLocation(btn, id){
   var bi = document.getElementById("bl"), bb = document.getElementById("sp-bill"), bm = document.getElementById("sm-bill");
   if (bi && bb) { bb.onclick = function () { bi.scrollIntoView({ block: "center", behavior: "smooth" }); };
     bi.addEventListener("change", function () { if (bi.files && bi.files.length) { bm.textContent = "Added"; bb.style.display = "none"; } }); }
+})();
+</script>
+<script>(function () {
+  var btn = document.getElementById("shb"), sel = document.getElementById("shl"), note = document.getElementById("shm"), box = document.getElementById("subbox");
+  if (!btn) { return; }
+  var ML = { "Contact number": "ബന്ധപ്പെടാനുള്ള ഫോൺ നമ്പർ", "Electricity bill": "വൈദ്യുതി ബിൽ", "Google map location": "ഗൂഗിൾ മാപ്പ് ലൊക്കേഷൻ", "Cancelled cheque": "ക്യാൻസൽ ചെയ്ത ചെക്ക്",
+    "Village name": "വില്ലേജിന്റെ പേര്", "Aadhar card": "ആധാർ കാർഡ്", "Pan card": "പാൻ കാർഡ്", "Corporation / panchayath name": "കോർപ്പറേഷൻ / പഞ്ചായത്തിന്റെ പേര്",
+    "Job status": "ജോലി വിവരം", "Email": "ഇമെയിൽ", "Land tax receipt": "ഭൂനികുതി രസീത്" };
+  function done(r) {
+    var sm = r.querySelector("small[id^=sm-]"); if (sm) { return sm.textContent.trim().length > 0; }
+    var t = r.querySelector("input[name^=sub_]"); if (t) { return t.value.trim().length > 0; }
+    var f = r.querySelector("input[type=file]"); if (f) { return f.files.length > 0 || r.querySelectorAll("img").length > 0; }
+    return false;
+  }
+  btn.onclick = function () {
+    var need = [], lang = sel.value;
+    Array.prototype.forEach.call(box.querySelectorAll(".sr"), function (r) {
+      if (r.style.display === "none") { return; }
+      var name = r.querySelector(".h span").textContent.trim();
+      if (!done(r)) { need.push(lang === "ml" ? (ML[name] || name) : name); }
+    });
+    var who = (document.getElementById("cn").value || "").trim();
+    if (!need.length) { note.textContent = "Everything on the list is already collected."; return; }
+    var list = need.map(function (n, i) { return (i + 1) + ". " + n; }).join("\n");
+    var text = lang === "ml"
+      ? "നമസ്കാരം" + (who ? " " + who : "") + ", Dehlsen Energy ആണ്. സോളാർ അപേക്ഷയ്ക്ക് താഴെ പറയുന്ന രേഖകൾ / വിവരങ്ങൾ അയച്ചു തരണം:\n\n" + list + "\n\nനന്ദി."
+      : "Hello" + (who ? " " + who : "") + ", this is Dehlsen Energy. For your solar application, please send us the following:\n\n" + list + "\n\nThank you.";
+    var num = (document.getElementById("ph").value || "").replace(/[^0-9]/g, "");
+    if (num.length === 10) { num = "91" + num; }
+    var url = "https://wa.me/" + (num.length >= 11 ? num : "") + "?text=" + encodeURIComponent(text);
+    note.textContent = num.length >= 11 ? "Opening WhatsApp for the customer's number..." : "No phone number typed, so choose the customer in WhatsApp.";
+    window.open(url, "_blank");
+  };
+})();
+</script>
+<script>(function () {
+  var hm = document.getElementById("hm"), ho = document.getElementById("ho"), box = document.getElementById("hbox"), to = document.getElementById("to"), to2 = document.getElementById("to2");
+  if (!hm || !ho) { return; }
+  var me = "{{ request.user.id }}";
+  function sync() {
+    if (hm.checked) { to.value = me; to2.value = ""; box.style.display = "none"; }
+    else { if (to.value === me) { to.value = ""; } box.style.display = ""; }
+  }
+  hm.addEventListener("change", sync); ho.addEventListener("change", sync);
+  var form = hm.form; if (form) { form.addEventListener("submit", sync); }
+  sync();
 })();
 </script>{% endblock %}
