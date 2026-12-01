@@ -48,6 +48,51 @@ def store_customer_of(w):
     return c or Customer.objects.filter(name__iexact=w.name).first()
 
 
+def _stage_detail(w, text, sc):
+    """The details that belong to one stage line of the journey (what was added at that step)."""
+    t = (text or "").lower()
+    money = lambda a, b: [("Amount", ("Rs {:,.0f}".format(a)) if a else ""), ("Paid so far", ("Rs {:,.0f}".format(b)) if b else "")]
+    if t.startswith("status"):
+        return [("Status", w.work_status), ("Remarks", w.remarks)]
+    if t.startswith("ksbe") or t.startswith("kseb"):
+        return []
+    serials = ", ".join(x.strip() for x in (w.panel_serials or "").replace("\n", ",").split(",") if x.strip())
+    store_names = []
+    if sc is not None:
+        group = "bos" if "bos" in t else ("inverter" if "inverter" in t else ("panel" if "panel" in t else ""))
+        for l in sc.lines.all():
+            if group and l.store_status == "done" and (l.group == "bos" if group == "bos" else group in (l.name or "").lower()):
+                store_names.append(l.name)
+    items = [("Issued by the store", ", ".join(store_names[:12]))] if store_names else []
+    if "earthing" in t:
+        lead = lead_of(w)
+        site = getattr(lead, "site", None) if lead else None
+        return [("Earth rod position", getattr(site, "earth_rod_position", "") if site else "")]
+    if "inverter programming" in t:
+        return [("Programming notes", w.programming_notes), ("Wi-Fi", {True: "Connected", False: "Not connected"}.get(w.wifi, "")), ("Inverter", w.inverter_model or w.inverter_make)]
+    if "inverter" in t:
+        return items + [("Make", w.inverter_make), ("Model", w.inverter_model), ("Phase", w.inverter_phase), ("AC capacity", ("%s kW" % w.ac_kw) if w.ac_kw else ""), ("Serial", w.inverter_serial)]
+    if "panel mount" in t:
+        return [("Roof type", w.roof_type), ("Panels", str(w.panel_count or ""))]
+    if "panel" in t:
+        return items + [("Make", w.panel_make), ("Wattage", ("%s Wp" % w.panel_wp) if w.panel_wp else ""), ("Number of panels", str(w.panel_count or "")), ("Serial numbers", serials)]
+    if "bos" in t:
+        return items
+    if "electrical" in t:
+        return [("Contractor", w.electrical_contractor)] + money(w.electrical_amount, w.electrical_paid)
+    if "structure" in t:
+        return [("Contractor", w.structure_contractor), ("Estimated by", w.structure_estimation)] + money(w.structure_amount, w.structure_paid)
+    if "meter" in t:
+        return [("Net meter make", w.net_meter_make), ("Net meter serial", w.net_meter_serial), ("Energy meter make", w.energy_meter_make), ("Energy meter serial", w.energy_meter_serial)]
+    if "design" in t:
+        return [("DC capacity", ("%s kWp" % w.dc_kwp) if w.dc_kwp else ""), ("AC capacity", ("%s kW" % w.ac_kw) if w.ac_kw else ""), ("Panel wattage", ("%s Wp" % w.panel_wp) if w.panel_wp else "")]
+    if "site estimation" in t:
+        return [("Estimated by", w.estimator), ("Structure estimation", w.structure_estimation), ("Roof type", w.roof_type)]
+    if "testing" in t:
+        return [("Status", w.work_status), ("Wi-Fi", {True: "Connected", False: "Not connected"}.get(w.wifi, ""))]
+    return []
+
+
 def build(w):
     """-> (events newest first, summary lines).  An event: {"at": datetime, "clock": bool, "kind": icon word, "text": str, "who": str}"""
     ev, summary = [], []
@@ -98,8 +143,20 @@ def build(w):
                 [("Roof length", site.roof_length), ("Roof width", site.roof_width), ("Roof / plant layout", site.roof_layout), ("Inverter position", site.inverter_position),
                  ("ACDB position", site.acdb_position), ("DCDB position", site.dcdb_position), ("Earth rod position", site.earth_rod_position),
                  ("Cable laying", site.cable_laying), ("Meter position", site.meter_position), ("Photos", ("%d saved" % n_ph) if n_ph else "")])
-    for a, b in ((w.booking_date, "Booked"), (w.invoice_date, "Invoice raised" + ((" " + w.invoice_no) if w.invoice_no else "")), (w.handover_date, "Documents handed over to the customer")):
-        add(a, "project", b)
+    def _v(x):
+        return x.strftime("%d %b %Y") if hasattr(x, "strftime") else (x or "")
+
+    cust = [("Customer", w.name), ("Phone", w.phone), ("Alternate phone", w.alt_phone), ("Email", w.email), ("Place", w.location), ("Site address", w.site_address),
+            ("District", w.district), ("Pincode", w.pincode), ("Google Maps", w.map_link), ("Size", ("%s kW" % w.kw) if w.kw else ""), ("System", w.system),
+            ("Panel", w.panel_make), ("Inverter", w.inverter_make or w.inverter_model), ("Sales person", w.sales_person), ("Site in-charge", w.engineer), ("Booked on", _v(w.booking_date))]
+    add(w.booking_date, "project", "Booked", "", "", cust)
+    add(w.invoice_date, "project", "Invoice raised" + ((" " + w.invoice_no) if w.invoice_no else ""), "", "",
+        [("Invoice no.", w.invoice_no), ("Invoice date", _v(w.invoice_date)), ("Invoice value", ("Rs {:,.0f}".format(w.invoice_value)) if w.invoice_value else "")])
+    serials = [x.strip() for x in (w.panel_serials or "").replace("\n", ",").split(",") if x.strip()]
+    add(w.handover_date, "project", "Documents handed over to the customer", "", "",
+        [("Handed over on", _v(w.handover_date)), ("Handed over by", w.handed_over_by), ("Note", w.handover_note), ("Panels", str(w.panel_count or len(serials) or "")),
+         ("Panel serials", ", ".join(serials)), ("Inverter serial", w.inverter_serial), ("Energy meter serial", w.energy_meter_serial), ("Net meter serial", w.net_meter_serial),
+         ("Panel warranty", ("%s years" % w.panel_warranty_yrs) if w.panel_warranty_yrs else ""), ("Inverter warranty", ("%s years" % w.inverter_warranty_yrs) if w.inverter_warranty_yrs else "")])
     for key, label in w.KSEB_STEPS:
         d = None
         if key == "feasibility":
@@ -111,7 +168,9 @@ def build(w):
                 d = datetime.date.fromisoformat((w.kseb or {}).get(key) or "")
             except ValueError:
                 d = None
-        add(d, "kseb", "KSEB: " + re.sub(r"^\d+\s*", "", label))
+        add(d, "kseb", "KSEB: " + re.sub(r"^\d+\s*", "", label), "", "",
+            [("Date", _v(d)), ("KSEB consumer no.", w.kseb_consumer_no), ("Application no.", w.kseb_ref or w.arn), ("Scheme", w.scheme), ("Registration receipt", w.reg_receipt),
+             ("Documents", w.docs_status), ("Inspection", w.inspection_status), ("Subsidy", w.subsidy_status), ("Note", w.kseb_notes)])
     # material list, purchases, delivery
     sc = store_customer_of(w)
     if sc:
@@ -138,7 +197,7 @@ def build(w):
                 [("Stage", p.get_stage_display()), ("Note", p.note), ("Entered by", _name(p.entered_by))])
     # the stage ticks logged by the project people
     for pe in ProjectEvent.objects.filter(work=w).select_related("by"):
-        add(pe.created_at, "work", pe.text, _name(pe.by))
+        add(pe.created_at, "work", pe.text, _name(pe.by), "", _stage_detail(w, pe.text, sc))
     ev.sort(key=lambda e: e["at"], reverse=True)
     return ev, summary, due_of(w, lead)
 

@@ -403,16 +403,24 @@ def _rows_for(request):
     return rows
 
 
+def _my_view(request):
+    try:
+        from . import viewmode
+        return bool(viewmode.project_mine(request))
+    except Exception:
+        return False
+
+
 def newest_first(rows):
-    """My view: only live projects (a commissioned one stays while something is still open); the one updated last comes first."""
+    """My view: only live projects (commissioned ones are not listed); the one updated last comes first."""
     def key(r):
         ev = r.get("latest")
         t = timezone.localtime(ev.created_at).replace(tzinfo=None) if ev else datetime.datetime.min
         d = r["w"].booking_date or r["w"].commission_date
         b = datetime.datetime.combine(d, datetime.time.min) if d else datetime.datetime.min
         return max(t, b)
-    def pending(r):           # a finished project stays only while something is still open on it
-        return bool(not r["finished"] or r["docs"] or r["pay"] or r["bank"] or any(c.get("late") for c in (r.get("clocks") or [])))
+    def pending(r):           # commissioned = finished (old Excel data too): not listed
+        return not r["finished"]
     return sorted([r for r in rows if pending(r)], key=key, reverse=True)
 
 
@@ -695,7 +703,7 @@ def project_detail(request, pk):
         j_events, j_summary, j_due = journey.build(w)
     except Exception:
         j_events, j_summary, j_due = [], [], []
-    return render(request, "portal/project_detail.html", {"j_events": j_events, "j_summary": j_summary, "j_due": j_due, 
+    return render(request, "portal/project_detail.html", {"j_events": j_events, "j_summary": j_summary, "j_due": j_due, "my_view": _my_view(request), 
         "w": w, "editor": editor, "dates_editor": editor or _is_doc_person(request.user), "steps": steps, "n_done": n_done, "next": nxt, "clocks": kseb_clocks(w, today), "warranties": warranty_list(w),
         "problems": serial_problems(w, counter), "serial_n": len(panel_serial_list(w)),
         "elec_bal": w.electrical_amount - w.electrical_paid, "struct_bal": w.structure_amount - w.structure_paid})

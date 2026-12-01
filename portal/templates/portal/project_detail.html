@@ -25,7 +25,7 @@ details.jev>summary{list-style:none;cursor:pointer}details.jev>summary::-webkit-
 {% else %}<div class="jev {{ e.kind }}"><div class="jd">{{ e.at|date:"j M Y" }}{% if e.clock %} &middot; {{ e.at|date:"g:i a" }}{% endif %}</div><div class="jt">{% if e.url %}<a href="{{ e.url }}" style="color:inherit;text-decoration:none">{{ e.text }} <span class="jtap">&rsaquo;</span></a>{% else %}{{ e.text }}{% endif %}</div>{% if e.who %}<div class="jw">{{ e.who }}</div>{% endif %}</div>{% endif %}{% endfor %}</div>
 {% else %}<small>Nothing is recorded yet. Every update from now on will show here.</small>{% endif %}</div>
 {% if editor or dates_editor %}<a class="btn o auto" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px" href="{% url 'progress_customer' w.id %}">&#128241; Customer page &amp; WhatsApp</a>{% endif %}
-<form method="post">{% csrf_token %}
+{% if not my_view %}<form method="post">{% csrf_token %}
 <div class="sec"><h2>Customer details</h2>
 {% if editor %}<label>Customer name</label><input name="name" value="{{ w.name }}">
 <div class="g2"><div><label>Phone</label><input name="phone" value="{{ w.phone }}"></div><div><label>Place</label><input name="location" value="{{ w.location }}"></div></div>
@@ -80,4 +80,5 @@ Inverter: {{ w.inverter_model|default:"-" }} {{ w.inverter_phase }} &middot; Sta
 <label>Workmanship warranty (years, empty = 5)</label><input name="workmanship_yrs" value="{{ w.workmanship_yrs|default_if_none:'' }}">
 <button class="btn o" type="submit" style="margin-top:10px">Save</button>
 {% else %}<small>Invoice {{ w.invoice_no|default:"-" }} · Handed over {{ w.handover_date|date:"j M Y"|default:"not yet" }}</small>{% endif %}</div>
-</form></div>{% endblock %}
+</form>{% endif %}</div>
+{% endblock %}
