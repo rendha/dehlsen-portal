@@ -403,13 +403,26 @@ def _rows_for(request):
     return rows
 
 
+def newest_first(rows):
+    """My view: only live projects (a commissioned one stays while something is still open); the one updated last comes first."""
+    def key(r):
+        ev = r.get("latest")
+        t = timezone.localtime(ev.created_at).replace(tzinfo=None) if ev else datetime.datetime.min
+        d = r["w"].booking_date or r["w"].commission_date
+        b = datetime.datetime.combine(d, datetime.time.min) if d else datetime.datetime.min
+        return max(t, b)
+    def pending(r):           # a finished project stays only while something is still open on it
+        return bool(not r["finished"] or r["docs"] or r["pay"] or r["bank"] or any(c.get("late") for c in (r.get("clocks") or [])))
+    return sorted([r for r in rows if pending(r)], key=key, reverse=True)
+
+
 def progress(request):
     user = request.user
     editor, director = can_edit(user), _director(user)
     rows = _rows_for(request)
     from . import viewmode
     if viewmode.project_mine(request):                 # My view: just the list of this person's projects; tap one for its workflow
-        return render(request, "portal/project_mine.html", {"rows": rows})
+        return render(request, "portal/project_mine.html", {"rows": newest_first(rows)})
     tab = request.GET.get("tab") if request.GET.get("tab") in dict(TABS) else "live"      # the page opens on the Live tab (one row per stage)
     q = (request.GET.get("q") or "").strip().lower()
     counts = {"risk": sum(1 for r in rows if r["risk"]), "bank": sum(1 for r in rows if r["bank"]),
