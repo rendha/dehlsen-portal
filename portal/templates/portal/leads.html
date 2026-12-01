@@ -98,6 +98,7 @@
 <div style="display:flex;flex-direction:column;gap:6px;align-items:stretch">
 <a class="mini" style="text-decoration:none;color:var(--ink);text-align:center;font-weight:700" href="{% url 'lead_edit' l.id %}">&#9998; Edit lead / add bill</a>
 <a class="mini" style="text-decoration:none;text-align:center;font-weight:700;{% if l.feas_status == 'ok' %}background:#e3f5ea;border-color:#2e9e5b;color:#1f7a43{% elif l.feas_status == 'issue' %}background:#fde8e8;border-color:#d64545;color:#b02f2f{% else %}color:var(--blue){% endif %}" href="{% url 'lead_feasibility' l.id %}">{% if l.feas_status == 'ok' %}&#10004; Feasible{% elif l.feas_status == 'issue' %}&#9888; Feasibility issue{% else %}&#9889; Check feasibility{% endif %}</a>
+<a class="mini" style="text-decoration:none;text-align:center;font-weight:700;background:var(--blue);border-color:var(--blue);color:#fff" href="/sales/new/?lead={{ l.id }}">&#128221; {% if l.quote %}Quote again{% else %}Make quotation{% endif %}</a>
 {% if l.has_visit %}<form method="post" action="{% url 'lead_unvisit' l.id %}" onsubmit="return confirm('Remove the site visit mark for {{ l.customer_name|escapejs }}?');">{% csrf_token %}<input type="hidden" name="next_url" value="{{ request.get_full_path }}"><button class="mini" type="submit" style="width:100%">&#8630; Undo site visit</button></form>{% endif %}
 
 {% if l.map_url %}<a class="mini" style="text-decoration:none;color:#1a56b0;text-align:center;font-weight:700" target="_blank" rel="noopener" href="{{ l.map_url }}">&#128205; Open location</a>{% endif %}
