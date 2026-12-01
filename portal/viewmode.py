@@ -73,6 +73,17 @@ def my_quotation_ids(user):
             lead_ids.add(int(m.group(1)))
     if lead_ids:
         ids |= set(Lead.objects.filter(pk__in=lead_ids, quotation_id__isnull=False).values_list("quotation_id", flat=True))
+    # Won leads of this person (with or without a quotation): matched to the project by phone or name
+    from .project_sync import _compact, _last10
+    mine = Lead.objects.filter(events__kind="won").filter(Q(entered_by=user) | Q(assigned_to=user) | Q(assigned_to2=user) | Q(site_who=user)
+                                                          | Q(quote_who=user) | Q(call_who=user) | Q(follow_who=user)).distinct()
+    if lead_ids:
+        mine = mine | Lead.objects.filter(pk__in=lead_ids, events__kind="won")
+    for l in mine.distinct():
+        if _last10(l.phone):
+            ids.add("p:" + _last10(l.phone))
+        if _compact(l.customer_name):
+            ids.add("n:" + _compact(l.customer_name))
     return ids
 
 
@@ -84,7 +95,10 @@ def is_my_project(w, user, my_qids=()):
         fields.append(w.collection.sales_name)
     text = " ".join((f or "").lower() for f in fields)
     qid = w.quotation_id or (w.collection.quotation_id if getattr(w, "collection_id", None) else None)
-    return any(n in text for n in names) or bool(qid and qid in my_qids)
+    if any(n in text for n in names) or bool(qid and qid in my_qids):
+        return True
+    from .project_sync import _compact, _last10
+    return bool((_last10(w.phone) and "p:" + _last10(w.phone) in my_qids) or (_compact(w.name) and "n:" + _compact(w.name) in my_qids))
 
 
 def switch(request):

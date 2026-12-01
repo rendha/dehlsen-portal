@@ -49,7 +49,7 @@ def ensure_projects(quotation_ids=None, dry=False, say=None):
         if w is None and _last10(q.phone):
             w = next((x for x in works if _last10(x.phone) == _last10(q.phone)), None)
         if w is None:
-            names = [q.business_name, q.customer_name]
+            names = [q.business_name] if (q.business_name or "").strip() else [q.customer_name]      # customer_name is often the sales person
             w = next((x for x in works if any(_same(x.name, n) or (x.collection_id and _same(x.collection.customer, n)) for n in names if n)), None)
         if w is not None:
             linked += 1
