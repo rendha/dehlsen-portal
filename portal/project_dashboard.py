@@ -222,6 +222,9 @@ def build(rows, today=None):
 
 def dashboard(request):
     rows = pw._rows_for(request)
+    from . import viewmode
+    if viewmode.project_mine(request):                 # My view: just the list of this person's projects; tap one for its workflow
+        return render(request, "portal/project_mine.html", {"rows": rows})
     try:
         from . import loans
         pending_loans = loans.pending()

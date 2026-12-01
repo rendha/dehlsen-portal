@@ -33,7 +33,7 @@ class HomeButtonMiddleware:
                     changed = True
                 try:                                        # the Admin view / My view switch, top left, for the four directors only
                     from portal import viewmode
-                    if viewmode.can_switch(request.user) and "mode-bar" not in body:
+                    if viewmode.bar_wanted(request) and "mode-bar" not in body:
                         m = re.search(r"<body[^>]*>", body, re.I)
                         if m:
                             body = body[:m.end()] + viewmode.bar_html(request) + body[m.end():]

@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import payments, sales
-from .models import Collection, ProjectWork
+from .models import Collection, ProjectEvent, ProjectWork
 
 EDITORS = {"fidha", "riswan"}                     # the only people who tick stages and update a project (user name or first name)
 TABS = [("live", "Live"), ("risk", "At risk"), ("bank", "Bank pending"), ("finished", "Finished"), ("docs", "Waiting documents"), ("pay", "Payment pending"), ("feas", "Feasibility issue"), ("unbooked", "Not booked yet"), ("all", "All")]
@@ -349,6 +349,12 @@ def _rows_for(request):
     user = request.user
     editor, director = can_edit(user), _director(user)
     works = list(ProjectWork.objects.select_related("collection"))
+    try:
+        from . import viewmode
+        if viewmode.project_mine(request):                          # Riswan / Fidha on My view: only their own projects
+            works = [w for w in works if viewmode.is_my_project(w, user)]
+    except Exception:
+        pass
     if not (editor or director):
         keys = sales.keys_of(user)
         works = [w for w in works if w.collection_id and payments.is_mine(keys, w.collection.sales_name)]
@@ -381,6 +387,14 @@ def _rows_for(request):
                      "kseb_done": kseb_steps(w)[1], "kseb_next": kseb_steps(w)[2],
                      "mat": material_pct(w, cust), "work": work_pct(w), "paper": paper_pct(w), "hand": handover_pct(w)})
     rows.sort(key=lambda r: (r["w"].booking_date or r["w"].commission_date or datetime.date.min, r["w"].project_id or ""), reverse=True)      # the latest won project first; no date last
+    try:                                                   # the latest logged update of each project, for the one-line "Latest:" under its name
+        latest = {}
+        for ev in ProjectEvent.objects.filter(work_id__in=[r["w"].pk for r in rows]).select_related("by").order_by("-created_at", "-id"):
+            latest.setdefault(ev.work_id, ev)
+        for r in rows:
+            r["latest"] = latest.get(r["w"].pk)
+    except Exception:
+        pass
     return rows
 
 
@@ -388,6 +402,9 @@ def progress(request):
     user = request.user
     editor, director = can_edit(user), _director(user)
     rows = _rows_for(request)
+    from . import viewmode
+    if viewmode.project_mine(request):                 # My view: just the list of this person's projects; tap one for its workflow
+        return render(request, "portal/project_mine.html", {"rows": rows})
     tab = request.GET.get("tab") if request.GET.get("tab") in dict(TABS) else "live"      # the page opens on the Live tab (one row per stage)
     q = (request.GET.get("q") or "").strip().lower()
     counts = {"risk": sum(1 for r in rows if r["risk"]), "bank": sum(1 for r in rows if r["bank"]),
@@ -466,8 +483,10 @@ def progress_update(request, pk):
         messages.warning(request, "Only Fidha, Riswan and the directors can update a project.")
         return redirect(back)
     stage = P.get("stage")
+    log = ""
     if stage in PAPER_KEYS:
         today, on = timezone.localdate(), paper_done(w, stage)
+        log = "%s %s" % ({"kp_feas": "KSEB feasibility", "kp_docs": "KSEB documents", "kp_meter": "Net meter application"}.get(stage, "Commissioning"), "removed" if on else "done")
         kseb = dict(w.kseb or {})
         if stage == "kp_feas":
             w.feasibility_date, w.feasibility = (None, "") if on else (today, "ok")
@@ -485,12 +504,20 @@ def progress_update(request, pk):
                 messages.warning(request, why)
                 return redirect(back + "#p%d" % w.pk)
         setattr(w, stage, not getattr(w, stage))
+        try:
+            label = dict(ProjectWork.STAGES).get(stage) or ProjectWork._meta.get_field(stage).verbose_name
+        except Exception:
+            label = stage
+        log = "%s %s" % (str(label)[:1].upper() + str(label)[1:], "ticked" if getattr(w, stage) else "un-ticked")
         if stage == "testing" and w.testing:
             w.inv_program = True
         if w.testing and w.meter_fix and not w.commission_date:
             w.commission_date = timezone.localdate()
     else:
+        old_status = w.work_status
         w.work_status = (P.get("work_status") or "").strip()[:300]
+        if w.work_status != old_status and w.work_status:
+            log = "Status: " + w.work_status
         raw = (P.get("commission_date") or "").strip()
         try:
             w.commission_date = datetime.date.fromisoformat(raw) if raw else None
@@ -512,6 +539,11 @@ def progress_update(request, pk):
         w.feasibility_note = (P.get("feasibility_note") or "").strip()[:300]
     w.updated_by, w.updated_at = request.user, timezone.now()
     w.save()
+    if log:
+        try:
+            ProjectEvent.objects.create(work=w, by=request.user, text=log[:300])
+        except Exception:
+            pass
     return redirect(back + "#p%d" % w.pk)
 
 
@@ -542,6 +574,8 @@ def project_detail(request, pk):
             return redirect("progress_detail", pk=w.pk)
         P = request.POST
         kseb = dict(w.kseb or {})
+        before = {k: kseb.get(k) for k, _l in ProjectWork.KSEB_STEPS}
+        before["feasibility"], before["commissioning"] = (w.feasibility_date.isoformat() if w.feasibility_date else None), (w.commission_date.isoformat() if w.commission_date else None)
         for key, _l in ProjectWork.KSEB_STEPS:
             raw = (P.get("d_" + key) or "").strip()
             d = _pd(raw) if raw else None
@@ -593,13 +627,26 @@ def project_detail(request, pk):
         w.handover = bool(w.handover_date) or P.get("handover") == "on"
         w.updated_by, w.updated_at = request.user, timezone.now()
         w.save()
+        try:
+            after = dict(w.kseb or {})
+            after["feasibility"], after["commissioning"] = (w.feasibility_date.isoformat() if w.feasibility_date else None), (w.commission_date.isoformat() if w.commission_date else None)
+            for key, label in ProjectWork.KSEB_STEPS:
+                if (after.get(key) or None) != (before.get(key) or None):
+                    ProjectEvent.objects.create(work=w, by=request.user, text=("KSEB step %s: %s" % (re.sub(r"^\d+\s*", "", label), after[key])) if after.get(key) else "KSEB step %s: date removed" % re.sub(r"^\d+\s*", "", label))
+        except Exception:
+            pass
         messages.success(request, "Saved.")
         return redirect("progress_detail", pk=w.pk)
     from collections import Counter
     counter = Counter(s for o in ProjectWork.objects.exclude(panel_serials="").only("panel_serials") for s in panel_serial_list(o))
     steps, n_done, nxt = kseb_steps(w)
     today = timezone.localdate()
-    return render(request, "portal/project_detail.html", {
+    try:
+        from . import journey
+        j_events, j_summary, j_due = journey.build(w)
+    except Exception:
+        j_events, j_summary, j_due = [], [], []
+    return render(request, "portal/project_detail.html", {"j_events": j_events, "j_summary": j_summary, "j_due": j_due, 
         "w": w, "editor": editor, "dates_editor": editor or _is_doc_person(request.user), "steps": steps, "n_done": n_done, "next": nxt, "clocks": kseb_clocks(w, today), "warranties": warranty_list(w),
         "problems": serial_problems(w, counter), "serial_n": len(panel_serial_list(w)),
         "elec_bal": w.electrical_amount - w.electrical_paid, "struct_bal": w.structure_amount - w.structure_paid})

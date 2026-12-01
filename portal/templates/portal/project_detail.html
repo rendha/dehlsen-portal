@@ -5,11 +5,25 @@
 .st{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}.st:last-child{border:0}.st span{flex:1}.st input{width:150px;margin:0}
 .dot{width:18px;height:18px;border-radius:50%;background:#e8edf3;color:#fff;font-size:11px;display:grid;place-items:center}.dot.on{background:#2e9e5b}
 .late{color:#b02a1c;font-weight:700}.soon{color:#b35a08;font-weight:700}.warn{background:#fdecea;color:#b02a1c;border-radius:8px;padding:6px 9px;font-size:12px;margin:6px 0}
+.jtl{position:relative;margin:4px 0 0 8px;border-left:3px solid #cfe0f5;padding-left:16px}.jev{position:relative;margin:0 0 13px}.jev:before{content:"";position:absolute;left:-25px;top:3px;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid #3B73B9}
+.jev.money:before{border-color:#2e9e5b}.jev.buy:before{border-color:#7b4fd1}.jev.work:before{border-color:#1f7a43;background:#2e9e5b}.jev.site:before{border-color:#0f9f9a}.jev.kseb:before{border-color:#E8730C}
+.jd{font-size:11px;color:var(--mut)}.jt{font-size:14px;font-weight:600}.jw{font-size:12px;color:var(--mut)}.jdet{margin-top:6px;background:#f3f8ff;border:1px solid #cfe0f5;border-radius:12px;padding:6px 10px;font-size:12.5px}
+.jdet div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed #dce8f6}.jdet div:last-child{border:0}.jdet span{color:var(--mut)}
+details.jev>summary{list-style:none;cursor:pointer}details.jev>summary::-webkit-details-marker{display:none}.jtap{color:var(--blue);font-size:12px;font-weight:600}
+.jdue{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;margin:6px 0;font-size:13px;text-decoration:none;font-weight:600}.jdue.late{background:#fdecea;color:#b02a1c}.jdue.soon{background:#fff3e0;color:#b35a08}.jdue.ok{background:#eef3fa;color:#2a5a95}.jdue span{flex:1}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sec label{font-size:12px;margin-top:6px;display:block}.sec input,.sec textarea{margin:3px 0;width:100%}
 </style>{% endblock %}
 {% block body %}<div class="app">
 <div class="top"><div><h1>{{ w.name }}</h1><small>{% if w.kw %}{{ w.kw }} kW{% endif %}{% if w.project_id %} · {{ w.project_id }}{% endif %}{% if w.location %} · {{ w.location }}{% endif %}</small></div><a class="pill" href="{% url 'progress' %}#p{{ w.pk }}">&lsaquo; Progress</a></div>
 {% for m in messages %}<div class="note {% if m.tags == 'warning' %}bad{% endif %}" style="margin-bottom:8px">{{ m }}</div>{% endfor %}
+{% if j_due or j_summary %}<div class="sec"><h2>Due / waiting</h2>
+{% for s in j_summary %}<div class="jd" style="font-size:12.5px;margin:2px 0">{{ s }}</div>{% endfor %}
+{% for d in j_due %}{% if d.url %}<a class="jdue {{ d.state }}" href="{{ d.url }}"><span>{{ d.text }}</span>&rsaquo;</a>{% else %}<div class="jdue {{ d.state }}"><span>{{ d.text }}</span></div>{% endif %}{% endfor %}</div>{% endif %}
+<div class="sec"><h2>Journey &middot; newest first</h2>
+{% if j_events %}<div class="jtl">{% for e in j_events %}{% if e.detail %}<details class="jev {{ e.kind }}"><summary><div class="jd">{{ e.at|date:"j M Y" }}{% if e.clock %} &middot; {{ e.at|date:"g:i a" }}{% endif %}</div><div class="jt">{{ e.text }}</div><div class="jw">{% if e.who %}{{ e.who }} &middot; {% endif %}<span class="jtap">Tap for details</span></div></summary>
+<div class="jdet">{% for a, b in e.detail %}<div><span>{{ a }}</span><b style="font-weight:600;text-align:right">{{ b }}</b></div>{% endfor %}{% if e.url %}<div style="justify-content:center"><a class="jtap" href="{{ e.url }}">Open the full page &rsaquo;</a></div>{% endif %}</div></details>
+{% else %}<div class="jev {{ e.kind }}"><div class="jd">{{ e.at|date:"j M Y" }}{% if e.clock %} &middot; {{ e.at|date:"g:i a" }}{% endif %}</div><div class="jt">{% if e.url %}<a href="{{ e.url }}" style="color:inherit;text-decoration:none">{{ e.text }} <span class="jtap">&rsaquo;</span></a>{% else %}{{ e.text }}{% endif %}</div>{% if e.who %}<div class="jw">{{ e.who }}</div>{% endif %}</div>{% endif %}{% endfor %}</div>
+{% else %}<small>Nothing is recorded yet. Every update from now on will show here.</small>{% endif %}</div>
 {% if editor or dates_editor %}<a class="btn o auto" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px" href="{% url 'progress_customer' w.id %}">&#128241; Customer page &amp; WhatsApp</a>{% endif %}
 <form method="post">{% csrf_token %}
 <div class="sec"><h2>Customer details</h2>

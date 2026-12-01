@@ -5,19 +5,68 @@ from urllib.parse import quote
 
 from django.shortcuts import redirect
 
-SWITCHERS = {"imran", "rijul", "fousan", "siraj"}       # username or first name, any capitals
+SWITCHERS = {"imran", "rijul", "fousan", "siraj", "riswan", "fidha"}       # username or first name, any capitals
+PROJECT_PEOPLE = {"riswan", "fidha"}       # these two open on Admin view (all projects, to update them); My view = only their own projects
 
 
 def can_switch(user):
     if not getattr(user, "is_authenticated", False):
         return False
-    return bool({(user.get_username() or "").lower(), (user.first_name or "").lower()} & SWITCHERS)
+    return bool({(user.get_username() or "").lower(), (user.first_name or "").lower()} & SWITCHERS) or bool(user.is_superuser)       # the admin login has the switch too
+
+
+def _default_view(user):
+    """Riswan, Fidha and the admin login open on Admin view (nothing is hidden until they choose My view); the four directors open on My view."""
+    named = {(user.get_username() or "").lower(), (user.first_name or "").lower()}
+    if is_project_person(user) or not (named & SWITCHERS):
+        return "admin"
+    return "mine"
+
+
+def _raw_mine(request):
+    user = getattr(request, "user", None)
+    if user is None or not can_switch(user):
+        return False
+    return request.session.get("view", _default_view(user)) == "mine"
 
 
 def mine_mode(request):
-    """True when this person has the switch and it is on My view (the default)."""
+    """True when this person has the switch and it is on My view (the default).  Riswan and Fidha use the switch for the project pages only,
+    so everything else (leads, tasks, quotations ...) is never narrowed for them."""
     user = getattr(request, "user", None)
-    return bool(user is not None and can_switch(user) and request.session.get("view", "mine") == "mine")
+    if user is not None and is_project_person(user):
+        return False
+    return _raw_mine(request)
+
+
+def bar_wanted(request):
+    """The switch is shown on every page for the others, and on the project pages only for Riswan and Fidha."""
+    user = getattr(request, "user", None)
+    if user is None or not can_switch(user):
+        return False
+    if is_project_person(user):
+        return request.path.startswith("/progress")
+    return True
+
+
+def is_project_person(user):
+    return bool({(user.get_username() or "").lower(), (user.first_name or "").lower()} & PROJECT_PEOPLE)
+
+
+def project_mine(request):
+    """True while the switch (Imran, Rijul, Fousan, Siraj, Riswan, Fidha) is on My view: the project pages then show only the projects that are theirs."""
+    user = getattr(request, "user", None)
+    return bool(user is not None and getattr(user, "is_authenticated", False) and _raw_mine(request))
+
+
+def is_my_project(w, user):
+    """Theirs when their name is the sales person or the site in-charge / engineer of the project (or of its payment record)."""
+    names = [n for n in {(user.get_username() or "").lower(), (user.first_name or "").lower()} if n]
+    fields = [w.sales_person, w.engineer, w.estimator]
+    if getattr(w, "collection_id", None):
+        fields.append(w.collection.sales_name)
+    text = " ".join((f or "").lower() for f in fields)
+    return any(n in text for n in names)
 
 
 def switch(request):
@@ -30,7 +79,7 @@ def switch(request):
 def bar_html(request):
     """The small two-part switch put at the top left of the page (see middleware.py)."""
     here = quote(request.get_full_path(), safe="/")
-    mine = mine_mode(request)
+    mine = _raw_mine(request)
 
     def seg(label, to, on):
         style = ("display:inline-block;padding:5px 13px;font:600 12px/1.2 system-ui,sans-serif;text-decoration:none;" +

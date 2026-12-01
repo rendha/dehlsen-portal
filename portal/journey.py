@@ -1,0 +1,167 @@
+"""The journey of one project, newest first: the lead and who it was given to, the site visit and site details, the material list, purchases and
+delivery, payments, the stage ticks and the KSEB steps.  Everything is read from records that already exist; the stage ticks are logged from now on."""
+import datetime
+import re
+
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import Lead, ProjectEvent, Task
+
+
+def _when(x):
+    """datetime or date -> a naive local datetime for sorting, and whether it has a clock time."""
+    if isinstance(x, datetime.datetime):
+        if timezone.is_aware(x):
+            x = timezone.localtime(x).replace(tzinfo=None)
+        return x, True
+    return datetime.datetime.combine(x, datetime.time(12, 0)), False
+
+
+def _name(u):
+    return ((u.get_full_name() or u.get_username()) if u else "").split(" ")[0]
+
+
+def _digits(p):
+    return re.sub(r"\D", "", p or "")[-10:]
+
+
+def lead_of(w):
+    qid = w.quotation_id or (w.collection.quotation_id if w.collection_id else None)
+    lead = Lead.objects.filter(quotation_id=qid).first() if qid else None
+    d = _digits(w.phone)
+    if not lead and len(d) == 10:
+        for pk, ph in Lead.objects.exclude(phone="").values_list("id", "phone"):
+            if _digits(ph) == d:
+                lead = Lead.objects.get(pk=pk)
+                break
+    return lead
+
+
+def store_customer_of(w):
+    try:
+        from store.models import Customer
+    except Exception:
+        return None
+    qid = w.quotation_id or (w.collection.quotation_id if w.collection_id else None)
+    c = Customer.objects.filter(quotation_id=qid).first() if qid else None
+    return c or Customer.objects.filter(name__iexact=w.name).first()
+
+
+def build(w):
+    """-> (events newest first, summary lines).  An event: {"at": datetime, "clock": bool, "kind": icon word, "text": str, "who": str}"""
+    ev, summary = [], []
+
+    def add(x, kind, text, who="", url="", detail=None):
+        if not x:
+            return
+        at, clock = _when(x)
+        ev.append({"at": at, "clock": clock, "kind": kind, "text": text, "who": who, "url": url, "detail": [(a, b) for a, b in (detail or []) if b]})
+
+    lead = lead_of(w)
+    if lead:
+        add(lead.created_at, "lead", "Lead entered%s" % ((" - " + lead.area) if lead.area else ""), _name(lead.entered_by))
+        if lead.assigned_to:
+            add(lead.created_at, "lead", "Given to %s%s" % (_name(lead.assigned_to), (" and " + _name(lead.assigned_to2)) if lead.assigned_to2 else ""), "")
+        lead_url = reverse("leads") + "#l%d" % lead.pk
+        for e in lead.events.select_related("by").all():
+            url = ""
+            if e.kind == "quoted" and lead.quotation_id:
+                url = "/sales/quotation/%d/" % lead.quotation_id
+            elif e.kind in ("visit", "site"):
+                url = reverse("lead_site", args=[lead.pk])
+            add(e.created_at, "lead", e.text[:200], _name(e.by), url or lead_url)
+        for t in Task.objects.filter(details__contains="[lead:%d:" % lead.pk).select_related("assigned_to", "task_type"):
+            what = t.task_type.name.lower()
+            add(t.created_at, "task", "%s task given to %s (due %s)" % (what.capitalize(), _name(t.assigned_to), t.due_date.strftime("%d %b")), "")
+            if t.done and t.done_at:
+                add(t.done_at, "task", "%s task finished" % what.capitalize(), _name(t.assigned_to))
+        site = getattr(lead, "site", None) if hasattr(lead, "site") else None
+        try:
+            site = lead.site
+        except Exception:
+            site = None
+        if site:
+            from .models import SitePhoto
+            n_ph = SitePhoto.objects.filter(lead=lead).exclude(caption__in=["Electricity bill"]).count()
+            add(site.updated_at, "site", "Site details entered (roof %s x %s)" % (site.roof_length or "-", site.roof_width or "-"), _name(site.updated_by),
+                reverse("lead_site", args=[lead.pk]),
+                [("Roof length", site.roof_length), ("Roof width", site.roof_width), ("Roof / plant layout", site.roof_layout), ("Inverter position", site.inverter_position),
+                 ("ACDB position", site.acdb_position), ("DCDB position", site.dcdb_position), ("Earth rod position", site.earth_rod_position),
+                 ("Cable laying", site.cable_laying), ("Meter position", site.meter_position), ("Photos", ("%d saved" % n_ph) if n_ph else "")])
+    for a, b in ((w.booking_date, "Booked"), (w.invoice_date, "Invoice raised" + ((" " + w.invoice_no) if w.invoice_no else "")), (w.handover_date, "Documents handed over to the customer")):
+        add(a, "project", b)
+    for key, label in w.KSEB_STEPS:
+        d = None
+        if key == "feasibility":
+            d = w.feasibility_date
+        elif key == "commissioning":
+            d = w.commission_date
+        else:
+            try:
+                d = datetime.date.fromisoformat((w.kseb or {}).get(key) or "")
+            except ValueError:
+                d = None
+        add(d, "kseb", "KSEB: " + re.sub(r"^\d+\s*", "", label))
+    # material list, purchases, delivery
+    sc = store_customer_of(w)
+    if sc:
+        add(sc.created_at, "store", "Material list prepared")
+        add(sc.sent_at, "store", "Material list sent to the store")
+        lines = list(sc.lines.all())
+        if lines:
+            done = sum(1 for l in lines if l.store_status == "done")
+            summary.append("Material: %d of %d items ready at the store" % (done, len(lines)))
+        for p in sc.purchases.select_related("supplier").all():
+            det = [("Supplier", str(p.supplier)), ("Invoice no.", p.invoice_no), ("Bill amount", "Rs {:,.0f}".format(p.amount)), ("Ordered on", p.ordered_on.strftime("%d %b %Y")),
+                   ("Expected on", p.expected_on.strftime("%d %b %Y") if p.expected_on else ""), ("Received on", p.received_on.strftime("%d %b %Y") if p.received_on else ""), ("Note", p.note)]
+            add(p.ordered_on, "buy", "Purchased: %s from %s" % (p.description[:80], p.supplier), p.created_by, "", det)
+            if p.received_on:
+                add(p.received_on, "buy", "Received: %s" % p.description[:80], "", "", det)
+            elif p.expected_on:
+                summary.append("Waiting for %s (expected %s)" % (p.description[:50], p.expected_on.strftime("%d %b")))
+    if w.material_dispatched:
+        summary.append("Material dispatched to the site")
+    # payments
+    if w.collection_id:
+        for p in w.collection.payments.filter(confirmed=True):
+            add(p.date or p.created_at, "money", "Received Rs %s (%s)" % ("{:,.0f}".format(p.amount), p.get_stage_display()), "", "",
+                [("Stage", p.get_stage_display()), ("Note", p.note), ("Entered by", _name(p.entered_by))])
+    # the stage ticks logged by the project people
+    for pe in ProjectEvent.objects.filter(work=w).select_related("by"):
+        add(pe.created_at, "work", pe.text, _name(pe.by))
+    ev.sort(key=lambda e: e["at"], reverse=True)
+    return ev, summary, due_of(w, lead)
+
+
+def due_of(w, lead):
+    """What is waiting now, like a workflow: the lead's open dates, site details not entered, the next stage, the next KSEB step, late KSEB clocks."""
+    from . import lead_dates, project_work as pw
+    today = timezone.localdate()
+    due = []
+    if lead:
+        try:
+            for d in lead_dates.status(lead, today):
+                if d["state"] != "done":
+                    due.append({"state": d["state"], "text": d["text"], "url": reverse("leads") + "#l%d" % lead.pk})
+        except Exception:
+            pass
+        try:
+            ready = bool(lead.site and (lead.site.roof_length or lead.site.roof_width))
+        except Exception:
+            ready = False
+        if not ready and not any(e.kind in ("visit", "site") for e in lead.events.all()):
+            due.append({"state": "late" if any(e.kind == "won" for e in lead.events.all()) else "ok", "text": "Site details not entered yet", "url": reverse("lead_site", args=[lead.pk])})
+    now_key, now_label, nxt = pw.stage_now(w)
+    if nxt:
+        due.append({"state": "ok", "text": "Next work stage: %s" % nxt, "url": ""})
+    try:
+        steps, n_done, kn = pw.kseb_steps(w)
+        if kn:
+            due.append({"state": "ok", "text": "Next KSEB step: %s" % re.sub(r"^\d+\s*", "", kn), "url": ""})
+        for c in pw.kseb_clocks(w, today):
+            if not c.get("done") and (c.get("late") or c.get("soon")):
+                due.append({"state": "late" if c.get("late") else "soon", "text": "%s by %s%s" % (c["label"], c["date"].strftime("%d %b"), " - late" if c.get("late") else ""), "url": ""})
+    except Exception:
+        pass
+    return due

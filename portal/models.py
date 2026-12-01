@@ -602,6 +602,17 @@ class ProjectWork(models.Model):
         return "https://www.google.com/maps/search/?api=1&query=" + quote(t)
 
 
+class ProjectEvent(models.Model):
+    """One line in the journey of a project: a stage ticked or un-ticked, a status change, a KSEB date set - who did it and when."""
+    work = models.ForeignKey(ProjectWork, on_delete=models.CASCADE, related_name="events")
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    text = models.CharField(max_length=300)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+
 class CrewAssignment(models.Model):
     """Who goes to which site on which day (the list Riswan used to send on WhatsApp): an electrical or structure team, a site, a date."""
     WORKS = [("Electrical", "Electrical"), ("Structure", "Structure"), ("Panel fixing", "Panel fixing"), ("Inverter", "Inverter"),

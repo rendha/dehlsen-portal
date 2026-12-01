@@ -1359,9 +1359,9 @@ def task_detail(request, pk):
 
 
 def task_mine(request):
-    """My tasks (sorted by due date) and the tasks I gave."""
+    """My tasks (newest first) and the tasks I gave."""
     base = Task.objects.select_related("task_type", "created_by", "assigned_to")
-    mine = [_task_row(t, request.user) for t in base.filter(assigned_to=request.user, done=False)]
+    mine = [_task_row(t, request.user) for t in base.filter(assigned_to=request.user, done=False).order_by("-created_at", "-id")]
     finished = [_task_row(t, request.user) for t in base.filter(assigned_to=request.user, done=True).order_by("-done_at")[:10]]
     given = [_task_row(t, request.user) for t in base.filter(created_by=request.user).order_by("done", "due_date")[:40]]
     return render(request, "portal/task_mine.html", {
@@ -1420,6 +1420,15 @@ def task_done(request, pk):
             if glead is not None and gkind == "site" and not _site_ready(glead):
                 messages.warning(request, "Fill in the site details (roof size or a photo) for %s first - the task is ticked automatically when you save them." % glead.customer_name)
                 return redirect(reverse("lead_site", args=[glead.pk]))
+        except Exception:
+            pass
+        try:                                              # "WON but site visit not done": the site details form opens first; saving it ticks this task
+            import re as _re
+            m = _re.search(r"\[lead:(\d+):won\]", obj.details or "")
+            wlead = Lead.objects.prefetch_related("events").filter(pk=int(m.group(1))).first() if m else None
+            if wlead is not None and not wlead.lost and not _site_ready(wlead):
+                messages.warning(request, "Fill in the site details (roof size or a photo) for %s - this task is ticked when you save them." % wlead.customer_name)
+                return redirect(reverse("lead_site", args=[wlead.pk]))
         except Exception:
             pass
         obj.done, obj.done_at = True, timezone.now()

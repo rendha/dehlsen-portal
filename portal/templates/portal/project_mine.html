@@ -1,0 +1,17 @@
+{% extends "portal/base.html" %}
+{% block title %}My projects · Dehlsen Energy{% endblock %}
+{% block head %}<style>
+.pm{display:block;background:#fff;border-radius:16px;padding:13px 14px;margin:10px 0;box-shadow:0 2px 8px rgba(30,50,80,.08);text-decoration:none;color:var(--ink);border:2px solid transparent}.pm:hover{border-color:var(--blue)}
+.pm b{font-size:16px}.pm .m{font-size:12px;color:var(--mut)}.pm .bar{display:flex;gap:3px;margin:9px 0 6px}.pm .bar i{flex:1;height:7px;border-radius:4px;background:#dce8f6}.pm .bar i.on{background:#2e9e5b}
+.pl{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:600;margin:3px 4px 0 0}.pl.red{background:#fdecea;color:#b02a1c}.pl.blu{background:#e8f1fb;color:#2a5a95}.pl.grn{background:#e3f5ea;color:#1f7a43}
+</style>{% endblock %}
+{% block body %}<div class="app">
+<div class="top"><div><h1>My projects</h1><small>{{ rows|length }} project{{ rows|length|pluralize }} &middot; tap one to see its workflow</small></div><a class="pill" href="{% url 'home' %}">&lsaquo; Home</a></div>
+{% for r in rows %}<a class="pm" href="{% url 'progress_detail' r.w.id %}">
+<b>{{ r.name }}</b> <span class="m">{% if r.w.kw %}&middot; {{ r.w.kw }} kW{% endif %}{% if r.w.location %} &middot; {{ r.w.location }}{% endif %}</span>
+<div class="bar">{% for k, l, on in r.w.ticks %}<i class="{% if on %}on{% endif %}" title="{{ l }}"></i>{% endfor %}</div>
+{% if r.finished %}<span class="pl grn">Commissioned</span>{% else %}<span class="pl blu">Work now: {{ r.now }}</span>{% if r.next %}<span class="pl blu">Next: {{ r.next }}</span>{% endif %}{% endif %}
+{% for c in r.clocks %}{% if c.late %}<span class="pl red">{{ c.label }} late</span>{% endif %}{% endfor %}
+{% if r.latest %}<div class="m" style="margin-top:6px">Latest: {{ r.latest.text }} &middot; {{ r.latest.created_at|date:"j M" }}</div>{% endif %}
+</a>{% empty %}<div class="note" style="margin:14px 0">No project has your name yet as the sales person or the site in-charge. Switch to Admin view to see all projects.</div>{% endfor %}
+</div>{% endblock %}
