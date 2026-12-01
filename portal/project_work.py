@@ -418,7 +418,9 @@ def newest_first(rows):
         t = timezone.localtime(ev.created_at).replace(tzinfo=None) if ev else datetime.datetime.min
         d = r["w"].booking_date or r["w"].commission_date
         b = datetime.datetime.combine(d, datetime.time.min) if d else datetime.datetime.min
-        return max(t, b)
+        c = timezone.localtime(r["w"].created_at).replace(tzinfo=None) if r["w"].created_at else datetime.datetime.min
+        u = timezone.localtime(r["w"].updated_at).replace(tzinfo=None) if r["w"].updated_at else datetime.datetime.min
+        return max(t, b, c, u)
     def pending(r):           # commissioned = finished (old Excel data too): not listed
         return not r["finished"]
     return sorted([r for r in rows if pending(r)], key=key, reverse=True)
