@@ -39,17 +39,6 @@
 <option value="other" {% if values.need_choice == "other" %}selected{% endif %}>Other (type it)</option>
 </select>
 <input id="ot" name="other_text" value="{{ values.other_text }}" placeholder="Type what has to be done" style="{% if values.need_choice != 'other' %}display:none{% endif %}">
-<label for="ct">Customer type</label>
-<select id="ct" name="customer_type"><option value="">Not decided yet</option>
-<option value="residential" {% if values.customer_type == "residential" %}selected{% endif %}>Residential</option>
-<option value="commercial" {% if values.customer_type == "commercial" %}selected{% endif %}>Commercial</option>
-<option value="industrial" {% if values.customer_type == "industrial" %}selected{% endif %}>Industrial</option></select>
-<div id="dcrbox" style="{% if values.customer_type != 'residential' %}display:none{% endif %}">
-<label for="dc">DCR or Non-DCR (residential)</label>
-<select id="dc" name="dcr_choice">
-<option value="undecided" {% if values.dcr_choice == "undecided" or not values.dcr_choice %}selected{% endif %}>Not decided yet</option>
-<option value="dcr" {% if values.dcr_choice == "dcr" %}selected{% endif %}>DCR</option>
-<option value="non_dcr" {% if values.dcr_choice == "non_dcr" %}selected{% endif %}>Non-DCR</option></select></div>
 <label for="st">System type</label>
 <select id="st" name="system_type"><option value="">Not decided yet</option>
 <option value="on_grid" {% if values.system_type == "on_grid" %}selected{% endif %}>On-grid</option>
@@ -63,11 +52,38 @@
 <input type="radio" name="priority" id="p2" value="medium" {% if values.priority == "medium" %}checked{% endif %}><label class="medium" for="p2">Medium</label>
 <input type="radio" name="priority" id="p3" value="hot" {% if values.priority == "hot" %}checked{% endif %}><label class="hot" for="p3">Hot</label>
 </div>
-<label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" name="bank_loan" value="1" {% if values.bank_loan %}checked{% endif %} style="width:auto;margin:0"> <b>Bank loan customer</b></label>
-<small style="color:var(--mut)">Tick if the customer will pay through a bank loan. It shows on the lead, and the loan is followed on the Bank loan page until the bank sanctions it.</small>
-<label for="bda">BDA name (only if a Business Development Associate brought this lead)</label>
-<input id="bda" name="bda_name" value="{{ values.bda_name }}" maxlength="120" list="bdalist" placeholder="Pick a BDA, type a new one, or leave empty" autocomplete="off"><datalist id="bdalist">{% for b in bdas %}<option value="{{ b }}">{% endfor %}</datalist>
-<small style="color:var(--mut)">When filled, the quotation is made for this BDA (his name goes in "Quotation For") and "Prepared by" shows the person who entered the lead.</small>
+<label for="ct">Customer type</label>
+<select id="ct" name="customer_type"><option value="">Not decided yet</option>
+<option value="residential" {% if values.customer_type == "residential" %}selected{% endif %}>Residential</option>
+<option value="commercial" {% if values.customer_type == "commercial" %}selected{% endif %}>Commercial</option>
+<option value="industrial" {% if values.customer_type == "industrial" %}selected{% endif %}>Industrial</option></select>
+<div id="dcrbox" style="{% if values.customer_type != 'residential' %}display:none{% endif %}">
+<label>Subsidy</label>
+<div class="seg two"><input type="radio" name="dcr_choice" id="sb1" value="dcr" {% if values.dcr_choice == "dcr" %}checked{% endif %}><label class="plain" for="sb1">Yes</label><input type="radio" name="dcr_choice" id="sb0" value="non_dcr" {% if values.dcr_choice == "non_dcr" %}checked{% endif %}><label class="plain" for="sb0">No</label></div>
+</div>
+<label>Bank loan customer</label>
+<div class="seg two"><input type="radio" name="bank_loan" id="bl1" value="1" {% if values.bank_loan %}checked{% endif %}><label class="plain" for="bl1">Yes</label><input type="radio" name="bank_loan" id="bl0" value="" {% if not values.bank_loan %}checked{% endif %}><label class="plain" for="bl0">No</label></div>
+<div id="subbox" style="background:#f3f8ff;border:1px solid #cfe0f5;border-radius:12px;padding:4px 14px;margin:0 0 12px">
+<div id="subttl" style="font-weight:700;color:var(--blue);padding:10px 0 4px">MNRE checklist</div>
+<style>.sr{border-top:1px solid #dce8f6;padding:9px 0}.sr .h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:var(--ink)}.sr .h small{color:var(--mut);font-size:12.5px;margin-right:auto;text-align:right;flex:1}.sp{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--blue);background:#fff;color:var(--blue);font-size:20px;line-height:1;font-weight:700;cursor:pointer;padding:0}.sr .sv{margin-top:6px}.sr .sv input{margin:0}</style>
+<div class="sr"><div class="h"><span>Contact number</span><small id="sm-phone"></small><button type="button" class="sp" id="sp-phone">+</button></div></div>
+<div class="sr"><div class="h"><span>Electricity bill</span><small id="sm-bill">{% if bills %}Added{% endif %}</small><button type="button" class="sp" id="sp-bill" style="{% if bills %}display:none{% endif %}">+</button></div></div>
+<div class="sr"><div class="h"><span>Google map location</span><small id="sm-map"></small><button type="button" class="sp" id="sp-map">+</button></div></div>
+{% include "portal/_subsidy_photo.html" with key="cheque" label="Cancelled cheque" ids=doc_ids.cheque %}
+<div class="sr fo"><div class="h"><span>Village name</span><button type="button" class="sp" data-open="sv-village">+</button></div><div class="sv" id="sv-village" style="{% if not sub.village %}display:none{% endif %}"><input name="sub_village" value="{{ sub.village }}" maxlength="120" placeholder="Village name"></div></div>
+{% include "portal/_subsidy_photo.html" with key="aadhar" label="Aadhar card" ids=doc_ids.aadhar %}
+{% include "portal/_subsidy_photo.html" with key="pan" label="Pan card" ids=doc_ids.pan full=1 %}
+<div class="sr"><div class="h"><span>Corporation / panchayath name</span><button type="button" class="sp" data-open="sv-body">+</button></div><div class="sv" id="sv-body" style="{% if not sub.body %}display:none{% endif %}"><input name="sub_body" value="{{ sub.body }}" maxlength="120" placeholder="Corporation / panchayath name"></div></div>
+<div class="sr fo"><div class="h"><span>Job status</span><button type="button" class="sp" data-open="sv-job">+</button></div><div class="sv" id="sv-job" style="{% if not sub.job %}display:none{% endif %}"><input name="sub_job" value="{{ sub.job }}" maxlength="120" list="joblist" placeholder="e.g. Government, Private, Business, Retired" autocomplete="off"><datalist id="joblist"><option value="Government"><option value="Private"><option value="Business"><option value="Self-employed"><option value="Retired"><option value="Not working"></datalist></div></div>
+<div class="sr"><div class="h"><span>Email</span><button type="button" class="sp" data-open="sv-email">+</button></div><div class="sv" id="sv-email" style="{% if not sub.email %}display:none{% endif %}"><input name="sub_email" type="email" value="{{ sub.email }}" maxlength="120" placeholder="name@example.com"></div></div>
+{% include "portal/_subsidy_photo.html" with key="tax" label="Land tax receipt" ids=doc_ids.tax full=1 %}
+</div>
+<label>BDA lead</label>
+<div class="seg two"><input type="radio" name="has_bda" id="bd1" value="1" {% if values.bda_name %}checked{% endif %}><label class="plain" for="bd1">Yes</label><input type="radio" name="has_bda" id="bd0" value="0" {% if not values.bda_name %}checked{% endif %}><label class="plain" for="bd0">No</label></div>
+<div id="bdw" style="display:none"><input id="bda" name="bda_name" value="{{ values.bda_name }}" maxlength="120" list="bdalist" placeholder="Pick or type the BDA's name" autocomplete="off"><datalist id="bdalist">{% for b in bdas %}<option value="{{ b }}">{% endfor %}</datalist></div>
+<label>Campaign lead</label>
+<div class="seg two"><input type="radio" name="has_camp" id="cm1" value="1" {% if values.campaign_name %}checked{% endif %}><label class="plain" for="cm1">Yes</label><input type="radio" name="has_camp" id="cm0" value="0" {% if not values.campaign_name %}checked{% endif %}><label class="plain" for="cm0">No</label></div>
+<div id="cpw" style="display:none"><input id="camp" name="campaign_name" value="{{ values.campaign_name }}" maxlength="120" list="camplist" placeholder="Pick or type the campaign" autocomplete="off"><datalist id="camplist">{% for c in campaign_names %}<option value="{{ c }}">{% endfor %}</datalist></div>
 <label for="to">Give this lead to</label>
 <select id="to" name="assigned_to" required><option value="">Choose a person…</option>{% for p in people %}<option value="{{ p.id }}" {% if values.assigned_to == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
 <label for="to2">Second person (optional)</label>
@@ -154,14 +170,45 @@ function useMyLocation(btn, id){
         if (d.error) { st.textContent = d.error; return; }
         var f = d.fields || {};
         setv("cn", f.customer_name); setv("ph", f.phone); setv("ar", f.area); setv("nc", f.need_choice); setv("ot", f.other_text);
-        setv("ct", f.customer_type); setv("dc", f.dcr_choice); setv("st", f.system_type); setv("so", f.system_other); setv("to", f.assigned_to);
+        setv("ct", f.customer_type); (function () { var r = form.querySelector("input[name=dcr_choice][value=" + (f.dcr_choice === "dcr" || f.dcr_choice === "non_dcr" ? f.dcr_choice : "x") + "]"); if (r) { r.checked = true; r.dispatchEvent(new Event("change")); } })(); setv("st", f.system_type); setv("so", f.system_other); setv("to", f.assigned_to);
         if (f.priority) { var r = form.querySelector("input[name=priority][value=" + f.priority + "]"); if (r) { r.checked = true; } }
-        if (f.bank_loan) { var b = form.querySelector("input[name=bank_loan]"); if (b) { b.checked = true; } }
+        if (f.bank_loan) { var b = form.querySelector("input[name=bank_loan][value='1']"); if (b) { b.checked = true; b.dispatchEvent(new Event("change")); } }
         if (f.note) { var n = document.getElementById("nt"); if (n && n.value.indexOf(f.note) < 0) { n.value = (n.value ? n.value + "\n" : "") + f.note; } }
         st.textContent = "Filled in. Please check the name, phone number and person below, then press Save lead.";
         qn.textContent = d.question || "";
       })
       .catch(function () { go.disabled = false; st.textContent = "Could not reach the portal. Try again."; });
   };
+})();
+</script>
+<script>(function () {
+  [["has_bda", "bdw", "bda"], ["has_camp", "cpw", "camp"]].forEach(function (t) {
+    var box = document.getElementById(t[1]), inp = document.getElementById(t[2]);
+    function sync() { var yes = document.querySelector("input[name=" + t[0] + "]:checked").value === "1"; box.style.display = yes ? "" : "none"; if (!yes) { inp.value = ""; } }
+    document.querySelectorAll("input[name=" + t[0] + "]").forEach(function (r) { r.addEventListener("change", sync); });
+    sync();
+  });
+})();
+</script>
+<script>(function () {
+  var yes = document.getElementById("sb1"), no = document.getElementById("sb0"), ly = document.getElementById("bl1"), ln = document.getElementById("bl0"), box = document.getElementById("subbox");
+  var ttl = document.getElementById("subttl"), longRows = box.querySelectorAll(".fo");
+  function show() { var full = yes.checked || ly.checked; Array.prototype.forEach.call(longRows, function (r) { r.style.display = full ? "" : "none"; }); ttl.textContent = full ? "MNRE checklist" : "No loan MNRE checklist"; }
+  [yes, no, ly, ln].forEach(function (r) { r.addEventListener("change", show); }); show();
+  Array.prototype.forEach.call(box.querySelectorAll(".sp[data-open]"), function (b) {
+    var area = document.getElementById(b.dataset.open);
+    function open() { area.style.display = ""; var i = area.querySelector("input"); if (i) { i.focus(); } }
+    b.onclick = function () { if (area.style.display === "none") { open(); } else { area.style.display = "none"; } };
+  });
+  function link(inputId, key, text) {
+    var i = document.getElementById(inputId), b = document.getElementById("sp-" + key), m = document.getElementById("sm-" + key);
+    function sync() { var has = i.value.trim().length > 0; b.style.display = has ? "none" : ""; m.textContent = has ? (text || i.value.trim()) : ""; }
+    i.addEventListener("input", sync); i.addEventListener("change", sync); sync();
+    b.onclick = function () { i.scrollIntoView({ block: "center", behavior: "smooth" }); i.focus(); };
+  }
+  link("ph", "phone", ""); link("ml", "map", "Added");
+  var bi = document.getElementById("bl"), bb = document.getElementById("sp-bill"), bm = document.getElementById("sm-bill");
+  if (bi && bb) { bb.onclick = function () { bi.scrollIntoView({ block: "center", behavior: "smooth" }); };
+    bi.addEventListener("change", function () { if (bi.files && bi.files.length) { bm.textContent = "Added"; bb.style.display = "none"; } }); }
 })();
 </script>{% endblock %}

@@ -172,7 +172,7 @@ You are given the portal data this person is allowed to see. Use ONLY that data:
 Reply in the language the person writes in (Malayalam, English or a mix). Keep it short and plain. Counting must be careful.
 You can also: write a WhatsApp follow-up message (2 to 4 short lines, warm, no prices) when asked; and help create a lead.
 To help create a lead, put the details you were given in "new_lead" so the portal can open the Add lead form filled in; the person checks and saves it. Never say the lead is saved.
-Return ONLY a JSON object: {"reply": "your answer as plain text", "new_lead": null or {"customer_name": "", "phone": "digits only", "area": "", "priority": "hot|medium|cold or empty", "need_choice": "call|visit|call,visit or empty", "assigned_to_name": "a person from the people list or empty", "note": ""}}
+Return ONLY a JSON object: {"reply": "your answer as plain text", "new_lead": null or {"customer_name": "", "phone": "digits only", "area": "", "priority": "hot|medium|cold or empty", "need_choice": "call|visit|call,visit or empty", "assigned_to_name": "a person from the people list or empty", "campaign_name": "only if the person says the lead came from a campaign, else empty", "note": ""}}
 If a new lead is wanted but the customer's name is missing, ask for it in "reply" and set new_lead to null."""
 
 CHAT_LIMIT_PER_DAY = 60
@@ -223,7 +223,7 @@ def _chat(request):
                     pid = str(u.id)
                     break
         params = {"customer_name": str(nl.get("customer_name")).strip()[:120], "phone": re.sub(r"[^0-9+]", "", str(nl.get("phone") or ""))[:20],
-                  "area": str(nl.get("area") or "").strip()[:100], "note": str(nl.get("note") or "").strip()[:300], "assigned_to": pid}
+                  "area": str(nl.get("area") or "").strip()[:100], "campaign_name": str(nl.get("campaign_name") or "").strip()[:120], "note": str(nl.get("note") or "").strip()[:300], "assigned_to": pid}
         if nl.get("priority") in ("hot", "medium", "cold"):
             params["priority"] = nl["priority"]
         if nl.get("need_choice") in ("call", "visit", "call,visit"):

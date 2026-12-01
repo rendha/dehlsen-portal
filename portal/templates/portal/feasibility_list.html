@@ -1,5 +1,5 @@
 {% extends "portal/base.html" %}
-{% block title %}Feasibility · Dehlsen Energy{% endblock %}
+{% block title %}KSEB services · Dehlsen Energy{% endblock %}
 {% block head %}<style>
 .go{display:block;text-align:center;background:var(--blue);color:#fff;border-radius:12px;padding:14px;font-weight:700;text-decoration:none;font-size:16px;margin-bottom:12px}
 .fl h3{margin:16px 2px 8px;font-size:15px}
@@ -9,8 +9,9 @@
 .cnt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}.cnt div{background:var(--card);border-radius:12px;padding:10px;text-align:center;box-shadow:0 2px 10px rgba(30,50,80,.07)}.cnt b{display:block;font-size:22px}.cnt span{font-size:12px;color:var(--mut)}
 </style>{% endblock %}
 {% block body %}<div class="app fl">
-<div class="top"><div><h1>Feasibility</h1><small>{% if head %}Everybody's leads{% else %}Your leads{% endif %}</small></div><a class="pill" href="{% url 'sales_home' %}">&lsaquo; Sales</a></div>
-<a class="go" href="{{ site_url }}" target="_blank" rel="noopener">Open the government site &#8599;</a>
+<div class="top"><div><h1>KSEB services</h1><small>{% if head %}Everybody's leads{% else %}Your leads{% endif %}</small></div><a class="pill" href="{% url 'sales_home' %}">&lsaquo; Sales</a></div>
+<a class="go" href="{{ site_url }}" target="_blank" rel="noopener">Check feasibility on the government site &#8599;</a>
+<a class="go" href="{{ bill_url }}" target="_blank" rel="noopener" style="background:#fff;color:var(--blue);border:2px solid var(--blue)">View the electricity bill &#8599;</a>
 <div class="cnt"><div><b>{{ waiting|length }}</b><span>To check</span></div><div><b>{{ issue|length }}</b><span>Not feasible</span></div><div><b>{{ ok|length }}</b><span>Feasible</span></div></div>
 
 <h3>Visited, feasibility not checked yet</h3>

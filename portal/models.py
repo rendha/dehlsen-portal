@@ -184,6 +184,8 @@ class Lead(models.Model):
     feas_on = models.DateField("feasibility checked on", null=True, blank=True)
     consumer_no = models.CharField("KSEB consumer number", max_length=30, blank=True)
     bda_name = models.CharField("BDA (business development associate)", max_length=120, blank=True, help_text="Filled when the lead came through a BDA: the quotation is then made 'for' this name")
+    campaign = models.ForeignKey("Campaign", null=True, blank=True, on_delete=models.SET_NULL, related_name="leads", verbose_name="campaign")
+    subsidy_info = models.TextField("subsidy details", blank=True, default="", help_text="JSON: the typed details, and a mark for each document photo that is saved")
     won_amount = models.DecimalField("won for (Rs)", max_digits=12, decimal_places=2, null=True, blank=True, help_text="What the customer finally agreed to pay; below the quotation = a discount")
 
     class Meta:
@@ -238,6 +240,54 @@ class Lead(models.Model):
         if self.system_type:
             out.append(self.system_label)
         return out
+
+    SUBSIDY_ITEMS = [("phone", "Contact number"), ("bill", "Electricity bill"), ("map", "Google map location"), ("cheque", "Cancelled cheque"),
+                     ("village", "Village name"), ("aadhar", "Aadhar card"), ("pan", "Pan card"), ("body", "Corporation / panchayath name"),
+                     ("job", "Job status"), ("email", "Email"), ("tax", "Land tax receipt")]
+
+    SUBSIDY_ITEMS_KEYS = [k for k, _l in SUBSIDY_ITEMS]
+    SUBSIDY_SHORT = ("phone", "bill", "map", "cheque", "aadhar", "body", "email")      # the list for a lead with no subsidy and no bank loan
+
+    @property
+    def subsidy_data(self):
+        import json
+        try:
+            data = json.loads(self.subsidy_info or "{}")
+            return data if isinstance(data, dict) else {}
+        except ValueError:
+            return {}
+
+    @property
+    def subsidy_full(self):
+        """True for the long MNRE checklist: a subsidy lead, or a bank-loan lead.  Others use the short one."""
+        from django.core.exceptions import ObjectDoesNotExist
+        if self.dcr_choice == "dcr":
+            return True
+        try:
+            return self.loan is not None
+        except ObjectDoesNotExist:
+            return False
+
+    @property
+    def subsidy_items(self):
+        return [(k, label) for k, label in self.SUBSIDY_ITEMS if self.subsidy_full or k in self.SUBSIDY_SHORT]
+
+    def _subsidy_done(self):
+        data = self.subsidy_data
+        done = {key: bool(data.get(key)) for key, _label in self.SUBSIDY_ITEMS}
+        done["phone"] = bool((self.phone or "").strip())
+        done["map"] = bool((self.map_link or "").strip())
+        return done
+
+    @property
+    def subsidy_have(self):
+        done = self._subsidy_done()
+        return [label for key, label in self.subsidy_items if done[key]]
+
+    @property
+    def subsidy_missing(self):
+        done = self._subsidy_done()
+        return [label for key, label in self.subsidy_items if not done[key]]
 
     @property
     def need_list(self):
@@ -763,3 +813,29 @@ class BDA(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Campaign(models.Model):
+    """A marketing campaign that brings leads: where it ran (Instagram, newspaper, a hoarding in one town, an exhibition ...), when, and what it cost."""
+    CHANNELS = [("instagram", "Instagram"), ("facebook", "Facebook"), ("google", "Google ads"), ("whatsapp", "WhatsApp"), ("newspaper", "Newspaper"),
+                ("hoarding", "Hoarding / flex"), ("pamphlet", "Pamphlet / notice"), ("exhibition", "Exhibition / event"), ("radio_tv", "Radio / TV"),
+                ("other", "Other")]
+    name = models.CharField(max_length=120, unique=True)
+    channel = models.CharField(max_length=15, choices=CHANNELS, default="other")
+    place = models.CharField("where it ran", max_length=150, blank=True, help_text="The town or area, or Online")
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    spent = models.DecimalField("money spent (Rs)", max_digits=12, decimal_places=2, default=0)
+    notes = models.CharField(max_length=300, blank=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-active", "-created_at"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def channel_label(self):
+        return dict(self.CHANNELS).get(self.channel, "Other")

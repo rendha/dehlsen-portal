@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import dashboard, notify, payments, sales
+from . import campaigns, dashboard, notify, payments, sales
 from .models import Collection, Payment
 from .models import BankLoan, Lead, LeadEvent, SiteDetails, SitePhoto, PushSubscription, Task, TaskType
 
@@ -52,7 +52,7 @@ def leads(request):
     head = _is_lead_head(request.user) and not viewmode.mine_mode(request)       # a director in My view sees only his own leads
     by = "assigned" if request.GET.get("by") == "assigned" else "entered"
     field = "assigned_to_id" if by == "assigned" else "entered_by_id"
-    base = Lead.objects.select_related("entered_by", "assigned_to", "assigned_to2", "site", "loan").prefetch_related("events__by")
+    base = Lead.objects.select_related("entered_by", "assigned_to", "assigned_to2", "site", "loan", "campaign").prefetch_related("events__by")
     who = request.GET.get("who", "")
     prio = request.GET.get("p", "")
     if prio not in ("hot", "medium", "cold"):
@@ -80,6 +80,12 @@ def leads(request):
         qs = base.filter(Q(entered_by=request.user) | Q(assigned_to=request.user) | Q(assigned_to2=request.user))
     if prio:
         qs = qs.filter(priority=prio)
+    camp = None
+    if request.GET.get("camp", "").isdigit():
+        from .models import Campaign
+        camp = Campaign.objects.filter(pk=int(request.GET["camp"])).first()
+        if camp:
+            qs = qs.filter(campaign=camp)
     if request.GET.get("stale") == "1":
         qs = qs.filter(done=False, created_at__lt=timezone.now() - datetime.timedelta(days=7))
     if not show_done:
@@ -107,7 +113,7 @@ def leads(request):
         ]
     return render(request, "portal/leads.html", {
         "attention": attention, "attention_total": sum(a["n"] for a in attention), "head": head, "summary": summary, "totals": totals, "items": items, "by": by, "who": who, "who_name": who_name,
-        "prio": prio, "show_done": show_done,
+        "prio": prio, "show_done": show_done, "camp": camp,
         "people_options": [{"id": u.id, "name": _person(u)} for u in User.objects.filter(is_active=True).order_by("first_name", "username")],
     })
 
@@ -387,7 +393,7 @@ def _save_bill(lead, files):
 def _site_ready(lead):
     """The site details count as done when the roof size or at least one photo is there."""
     site = SiteDetails.objects.filter(lead=lead).first()
-    return bool(site and (site.roof_length or site.roof_width) or SitePhoto.objects.filter(lead=lead).exclude(caption=BILL).exists())
+    return bool(site and (site.roof_length or site.roof_width) or SitePhoto.objects.filter(lead=lead).exclude(caption__in=[BILL] + DOC_CAPTIONS).exists())
 
 
 def _visit_done(lead):
@@ -628,13 +634,14 @@ def lead_site(request, pk):
             return redirect(reverse("lead_site", args=[obj.pk]))
         return redirect("leads")
     fields = [{"name": k, "label": label, "hint": hint, "kind": kind, "value": getattr(site, k, "") if site else ""} for k, label, hint, kind in SITE_TEXT]
-    photos = list(SitePhoto.objects.filter(lead=obj).exclude(caption__in=[BILL] + SLOT_CAPTIONS).values_list("id", flat=True))
+    photos = list(SitePhoto.objects.filter(lead=obj).exclude(caption__in=[BILL] + DOC_CAPTIONS + SLOT_CAPTIONS).values_list("id", flat=True))
     bills = list(SitePhoto.objects.filter(lead=obj, caption=BILL).values_list("id", flat=True))
     slots = [{"field": f, "label": c, "ids": list(SitePhoto.objects.filter(lead=obj, caption=c).values_list("id", flat=True))} for f, c in SLOT_PHOTOS]
     return render(request, "portal/lead_site.html", {"lead": obj, "fields": fields, "photos": photos, "bills": bills, "slots": slots, "then": then})
 
 
 FEASIBILITY_URL = "https://wss.kseb.in/selfservices/reCap"      # the government site where feasibility is checked; change it with the FEASIBILITY_URL setting on Render
+BILL_URL = "https://kseb.in/knowyourbill"      # the KSEB site where a customer's bill is viewed; change it with the BILL_URL setting on Render
 
 
 def lead_feasibility(request, pk):
@@ -654,7 +661,7 @@ def lead_feasibility(request, pk):
         messages.success(request, "Feasibility saved for %s." % obj.customer_name)
         return redirect("leads")
     has_bill = SitePhoto.objects.filter(lead=obj, caption=BILL).exists()
-    return render(request, "portal/lead_feasibility.html", {"has_bill": has_bill, "lead": obj, "site_url": os.environ.get("FEASIBILITY_URL", "").strip() or FEASIBILITY_URL,
+    return render(request, "portal/lead_feasibility.html", {"has_bill": has_bill, "lead": obj, "site_url": os.environ.get("FEASIBILITY_URL", "").strip() or FEASIBILITY_URL, "bill_url": os.environ.get("BILL_URL", "").strip() or BILL_URL,
                                                              "address": (obj.area or ""), "choices": Lead.FEAS[1:]})
 
 
@@ -682,7 +689,7 @@ def feasibility_list(request):
             waiting.append(row)
     waiting.sort(key=lambda r: -(r["days"] or 0))
     return render(request, "portal/feasibility_list.html", {"waiting": waiting, "issue": issue, "ok": ok, "head": head,
-                                                             "site_url": os.environ.get("FEASIBILITY_URL", "").strip() or FEASIBILITY_URL})
+                                                             "site_url": os.environ.get("FEASIBILITY_URL", "").strip() or FEASIBILITY_URL, "bill_url": os.environ.get("BILL_URL", "").strip() or BILL_URL})
 
 
 def lead_photo(request, pk, photo_id):
@@ -721,9 +728,50 @@ def _read_type(src):
     return ct, dcr, st, other
 
 
+SUBSIDY_PHOTOS = {"tax": "Land tax receipt", "cheque": "Cancelled cheque", "aadhar": "Aadhar card", "pan": "Pan card"}      # document photos kept with the lead (captions)
+DOC_CAPTIONS = list(SUBSIDY_PHOTOS.values())
+
+
+def _doc_ids(lead):
+    """-> {'tax': [photo ids], 'cheque': [...], ...} of the saved document photos."""
+    out = {key: [] for key in SUBSIDY_PHOTOS}
+    by_caption = {c: k for k, c in SUBSIDY_PHOTOS.items()}
+    for pid, cap in SitePhoto.objects.filter(lead=lead, caption__in=DOC_CAPTIONS).values_list("id", "caption"):
+        out[by_caption[cap]].append(pid)
+    return out
+
+
+def _save_subsidy(lead, src, files, dcr, loan=False):
+    """Saves the MNRE checklist: the typed details (village, local body, job, email) and the document photos (cancelled cheque, Aadhar, Pan,
+    land tax receipt).  The phone, map link and electricity bill are the lead's own fields.  A subsidy lead or a bank-loan lead has the long
+    list; a lead with neither has the short one (phone, bill, map, cheque, Aadhar, local body, email)."""
+    import json
+    full = dcr == "dcr" or loan
+    keys = set(Lead.SUBSIDY_ITEMS_KEYS) if full else set(Lead.SUBSIDY_SHORT)
+    for key, caption in SUBSIDY_PHOTOS.items():
+        if key not in keys:
+            continue
+        for pid in src.getlist("delete_" + key):
+            if pid.isdigit():
+                SitePhoto.objects.filter(lead=lead, pk=int(pid), caption=caption).delete()
+        for f in files.getlist("doc_" + key):
+            if f.size <= 6 * 1024 * 1024 and (f.content_type or "").startswith("image/"):
+                SitePhoto.objects.create(lead=lead, data=f.read(), content_type=f.content_type, caption=caption)
+    info = {k: " ".join((src.get("sub_" + k, "") or "").split())[:120] for k in ("village", "body", "job", "email") if k in keys}
+    info = {k: val for k, val in info.items() if val}
+    have = set(SitePhoto.objects.filter(lead=lead, caption__in=DOC_CAPTIONS + [BILL]).values_list("caption", flat=True))
+    for key, caption in SUBSIDY_PHOTOS.items():
+        if key in keys and caption in have:
+            info[key] = "1"
+    if BILL in have:
+        info["bill"] = "1"
+    lead.subsidy_info = json.dumps(info)
+    lead.save(update_fields=["subsidy_info"])
+
+
 def _type_text(ct, dcr, st, other):
-    names = {"residential": "Residential", "commercial": "Commercial", "industrial": "Industrial", "dcr": "DCR", "non_dcr": "Non-DCR",
-             "undecided": "DCR/Non-DCR not decided", "on_grid": "On-grid", "off_grid": "Off-grid", "hybrid": "Hybrid"}
+    names = {"residential": "Residential", "commercial": "Commercial", "industrial": "Industrial", "dcr": "Subsidy: Yes", "non_dcr": "Subsidy: No",
+             "undecided": "Subsidy not decided", "on_grid": "On-grid", "off_grid": "Off-grid", "hybrid": "Hybrid"}
     parts = [names[ct]] if ct else []
     if dcr:
         parts.append(names[dcr])
@@ -786,7 +834,7 @@ def lead_new(request):
     people = [u for u in User.objects.filter(is_active=True).order_by("first_name", "username")]
     error = ""
     values = {"customer_name": "", "phone": "", "area": "", "need_choice": "call", "other_text": "", "priority": "medium", "note": "", "assigned_to": "", "assigned_to2": "",
-              "customer_type": "", "dcr_choice": "", "system_type": "", "system_other": "", "map_link": "", "site_visit_by": "", "quotation_by": "", "bank_loan": "", "bda_name": ""}
+              "customer_type": "", "dcr_choice": "", "system_type": "", "system_other": "", "map_link": "", "site_visit_by": "", "quotation_by": "", "bank_loan": "", "bda_name": "", "campaign_name": ""}
     if request.method == "GET":          # the chat button opens this form with the details it understood (the person checks and saves)
         for k in values:
             if request.GET.get(k):
@@ -813,7 +861,7 @@ def lead_new(request):
             error = "The two people must be different."
         if not error:
             ctype, dcr, stype, sother = _read_type(values)
-            lead = Lead.objects.create(bda_name=_bda_resolve(values["bda_name"]), customer_type=ctype, dcr_choice=dcr, system_type=stype, system_other=sother, map_link=values["map_link"][:500], customer_name=values["customer_name"], phone=values["phone"], area=values["area"],
+            lead = Lead.objects.create(campaign=campaigns.resolve(values["campaign_name"]), bda_name=_bda_resolve(values["bda_name"]), customer_type=ctype, dcr_choice=dcr, system_type=stype, system_other=sother, map_link=values["map_link"][:500], customer_name=values["customer_name"], phone=values["phone"], area=values["area"],
                                        need=need, need_other=values["other_text"] if need == "other" else "", priority=values["priority"], note=values["note"],
                                        entered_by=request.user, assigned_to=person, assigned_to2=person2)
             from . import lead_dates
@@ -826,6 +874,7 @@ def lead_new(request):
                 except Exception:
                     pass
             _save_bill(lead, request.FILES.getlist("bill"))
+            _save_subsidy(lead, request.POST, request.FILES, dcr, bool(values["bank_loan"]))
             _set_loan(lead, request.user, bool(values["bank_loan"]))
             for target in (person, person2):
               if target and target.id != request.user.id:
@@ -836,7 +885,8 @@ def lead_new(request):
                     pass
             return redirect("leads")
     return render(request, "portal/lead_new.html", {
-        "people": [{"id": u.id, "name": _person(u)} for u in people], "values": values, "error": error, "bdas": _bda_names()})
+        "people": [{"id": u.id, "name": _person(u)} for u in people], "values": values, "error": error, "bdas": _bda_names(), "campaign_names": campaigns.names(),
+        "sub": {k: request.POST.get("sub_" + k, "") for k in ("village", "body", "job", "email")}, "doc_ids": {}})
 
 
 @require_POST
@@ -876,7 +926,8 @@ def lead_edit(request, pk):
               "customer_type": obj.customer_type, "dcr_choice": obj.dcr_choice, "system_type": obj.system_type, "system_other": obj.system_other,
               "map_link": obj.map_link, "site_visit_by": obj.site_visit_by.isoformat() if obj.site_visit_by else "",
               "quotation_by": obj.quotation_by.isoformat() if obj.quotation_by else "",
-              "bank_loan": "1" if BankLoan.objects.filter(lead=obj).exists() else "", "bda_name": obj.bda_name}
+              "bank_loan": "1" if BankLoan.objects.filter(lead=obj).exists() else "", "bda_name": obj.bda_name,
+              "campaign_name": obj.campaign.name if obj.campaign_id else ""}
     if request.method == "POST":
         values = {k: request.POST.get(k, "").strip() for k in values}
         person = User.objects.filter(pk=values["assigned_to"], is_active=True).first() if values["assigned_to"].isdigit() else None
@@ -900,6 +951,7 @@ def lead_edit(request, pk):
             ctype, dcr, stype, sother = _read_type(values)
             obj.customer_type, obj.dcr_choice, obj.system_type, obj.system_other = ctype, dcr, stype, sother
             obj.bda_name = _bda_resolve(values["bda_name"])
+            obj.campaign = campaigns.resolve(values["campaign_name"])
             obj.map_link, obj.customer_name, obj.phone, obj.area = values["map_link"][:500], values["customer_name"], values["phone"], values["area"]
             obj.need, obj.need_other, obj.priority, obj.note = need, values["other_text"] if need == "other" else "", values["priority"], values["note"]
             obj.assigned_to, obj.assigned_to2 = person, person2
@@ -909,6 +961,7 @@ def lead_edit(request, pk):
                 if pid.isdigit():
                     SitePhoto.objects.filter(lead=obj, pk=int(pid), caption=BILL).delete()
             added = _save_bill(obj, request.FILES.getlist("bill"))
+            _save_subsidy(obj, request.POST, request.FILES, dcr, bool(values["bank_loan"]))
             _set_loan(obj, request.user, bool(values["bank_loan"]))
             try:
                 lead_dates.sync_tasks(obj, request.user)
@@ -926,7 +979,9 @@ def lead_edit(request, pk):
     bills = list(SitePhoto.objects.filter(lead=obj, caption=BILL).values_list("id", flat=True))
     return render(request, "portal/lead_new.html", {
         "people": [{"id": u.id, "name": _person(u)} for u in people], "values": values, "error": error,
-        "editing": obj, "bills": bills, "bdas": _bda_names()})
+        "editing": obj, "bills": bills, "bdas": _bda_names(), "campaign_names": campaigns.names(),
+        "sub": {k: request.POST.get("sub_" + k, "") for k in ("village", "body", "job", "email")} if request.method == "POST" else obj.subsidy_data,
+        "doc_ids": _doc_ids(obj)})
 
 
 @require_POST

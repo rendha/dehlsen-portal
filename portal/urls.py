@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.urls import path
 
-from . import crew, customers, gallery, loans, meetings, project_work, views, project_dashboard, leadlink, tracking, lead_report, viewmode, ai_views
+from . import campaigns, crew, customers, gallery, loans, meetings, project_work, views, project_dashboard, leadlink, tracking, lead_report, viewmode, ai_views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -47,6 +47,9 @@ urlpatterns = [
     path("leads/<int:pk>/site/", views.lead_site, name="lead_site"),
     path("leads/<int:pk>/feasibility/", views.lead_feasibility, name="lead_feasibility"),
     path("feasibility/", views.feasibility_list, name="feasibility_list"),
+    path("campaigns/", campaigns.campaign_list, name="campaign_list"),
+    path("campaigns/new/", campaigns.campaign_form, name="campaign_new"),
+    path("campaigns/<int:pk>/edit/", campaigns.campaign_form, name="campaign_edit"),
     path("leads/<int:pk>/photo/<int:photo_id>/", views.lead_photo, name="lead_photo"),
     path("leads/<int:pk>/quick/", views.lead_quick, name="lead_quick"),
     path("leads/<int:pk>/update/", views.lead_update, name="lead_update"),
