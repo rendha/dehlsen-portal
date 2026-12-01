@@ -108,13 +108,13 @@ def auto_ticks(w, cust):
     if cust is None:
         return False
     lines = list(cust.lines.all())
-    changed = False
+    changed = []
     for key, test in (("bos", lambda l: l.group == "bos"), ("inverter_done", lambda l: _issued_kind(l.name) == "inverter"),
                       ("panel_done", lambda l: _issued_kind(l.name) == "panel")):
         mine = [l for l in lines if test(l)]
         if mine and not getattr(w, key) and all(l.store_status == "done" for l in mine):
             setattr(w, key, True)
-            changed = True
+            changed.append(key)
     return changed
 
 
@@ -352,7 +352,8 @@ def _rows_for(request):
     try:
         from . import viewmode
         if viewmode.project_mine(request):                          # Riswan / Fidha on My view: only their own projects
-            works = [w for w in works if viewmode.is_my_project(w, user)]
+            mine_q = viewmode.my_quotation_ids(user)
+            works = [w for w in works if viewmode.is_my_project(w, user, mine_q)]
     except Exception:
         pass
     if not (editor or director):
@@ -371,8 +372,12 @@ def _rows_for(request):
     rows = []
     for w in works:
         cust = find_store_customer(w, by_quotation, skeys, stats)
-        if auto_ticks(w, cust):
+        ticked = auto_ticks(w, cust)
+        if ticked:
             w.save(update_fields=["bos", "inverter_done", "panel_done"])
+            names = {"bos": "BOS items", "inverter_done": "Inverter", "panel_done": "Panels"}
+            for k in ticked:
+                ProjectEvent.objects.create(work=w, by=None, text="Store issued %s - ticked automatically" % names[k])
         qv = quote_info(w, cust, qmap)
         d = due_of(w, value_of(w, cust, qv["quotation"]), received_of(w, cust))
         ex = exposure(w, cust)
@@ -545,6 +550,37 @@ def progress_update(request, pk):
         except Exception:
             pass
     return redirect(back + "#p%d" % w.pk)
+
+
+@require_POST
+def progress_note(request, pk):
+    """A written update on a project ("earthing started", "panels reached the site"): it goes in the journey with the person's name and the time.
+    A stage can be ticked at the same time from the list in the form."""
+    w = get_object_or_404(ProjectWork, pk=pk)
+    if not can_edit(request.user):
+        messages.warning(request, "Only Fidha, Riswan and the directors can update a project.")
+        return redirect("progress_detail", pk=w.pk)
+    text = (request.POST.get("note") or "").strip()[:280]
+    stage = request.POST.get("stage") or ""
+    if stage in STAGE_KEYS or stage in NEW_KEYS:
+        if not getattr(w, stage):
+            why = gate_message(w, stage)
+            if why:
+                messages.warning(request, why)
+                return redirect("progress_detail", pk=w.pk)
+            setattr(w, stage, True)
+            try:
+                label = dict(ProjectWork.STAGES).get(stage) or ProjectWork._meta.get_field(stage).verbose_name
+            except Exception:
+                label = stage
+            ProjectEvent.objects.create(work=w, by=request.user, text="%s ticked" % (str(label)[:1].upper() + str(label)[1:]))
+    if text:
+        ProjectEvent.objects.create(work=w, by=request.user, text=text)
+    if text or stage:
+        w.updated_by, w.updated_at = request.user, timezone.now()
+        w.save()
+        messages.success(request, "Added to the journey.")
+    return redirect("progress_detail", pk=w.pk)
 
 
 def _visible(request, w):

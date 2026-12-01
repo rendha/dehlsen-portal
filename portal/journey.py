@@ -60,11 +60,18 @@ def build(w):
 
     lead = lead_of(w)
     if lead:
-        add(lead.created_at, "lead", "Lead entered%s" % ((" - " + lead.area) if lead.area else ""), _name(lead.entered_by))
-        if lead.assigned_to:
-            add(lead.created_at, "lead", "Given to %s%s" % (_name(lead.assigned_to), (" and " + _name(lead.assigned_to2)) if lead.assigned_to2 else ""), "")
+        if not any(e.kind == "won" for e in lead.events.all()):
+            add(lead.created_at, "lead", "Lead entered%s" % ((" - " + lead.area) if lead.area else ""), _name(lead.entered_by))
+            if lead.assigned_to:
+                add(lead.created_at, "lead", "Given to %s%s" % (_name(lead.assigned_to), (" and " + _name(lead.assigned_to2)) if lead.assigned_to2 else ""), "")
         lead_url = reverse("leads") + "#l%d" % lead.pk
-        for e in lead.events.select_related("by").all():
+        evs = list(lead.events.select_related("by").all())
+        won = next((e for e in evs if e.kind == "won"), None)
+        if won:                                            # up to Won the story is on the lead page; the journey carries on from Won
+            before = [e for e in evs if e.created_at < won.created_at]
+            add(won.created_at, "lead", "Lead won - %d earlier step%s are on the lead page" % (len(before), "" if len(before) == 1 else "s"), "", lead_url)
+            evs = [e for e in evs if e.created_at >= won.created_at]
+        for e in evs:
             url = ""
             if e.kind == "quoted" and lead.quotation_id:
                 url = "/sales/quotation/%d/" % lead.quotation_id
@@ -72,6 +79,8 @@ def build(w):
                 url = reverse("lead_site", args=[lead.pk])
             add(e.created_at, "lead", e.text[:200], _name(e.by), url or lead_url)
         for t in Task.objects.filter(details__contains="[lead:%d:" % lead.pk).select_related("assigned_to", "task_type"):
+            if won and t.created_at < won.created_at:
+                continue
             what = t.task_type.name.lower()
             add(t.created_at, "task", "%s task given to %s (due %s)" % (what.capitalize(), _name(t.assigned_to), t.due_date.strftime("%d %b")), "")
             if t.done and t.done_at:

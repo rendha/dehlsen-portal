@@ -67,6 +67,7 @@ urlpatterns = [
     path("progress/dashboard/", project_dashboard.dashboard, name="project_dashboard"),
     path("progress/commissioned/", project_dashboard.commissioned, name="project_commissioned"),
     path("progress/<int:pk>/", project_work.project_detail, name="progress_detail"),
+    path("progress/<int:pk>/note/", project_work.progress_note, name="progress_note"),
     path("progress/<int:pk>/customer/", tracking.manage, name="progress_customer"),
     path("track/<str:token>/", tracking.public, name="track_public"),
     path("meetings/", meetings.meetings, name="meetings"),

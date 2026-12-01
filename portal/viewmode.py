@@ -59,14 +59,32 @@ def project_mine(request):
     return bool(user is not None and getattr(user, "is_authenticated", False) and _raw_mine(request))
 
 
-def is_my_project(w, user):
+def my_quotation_ids(user):
+    """The quotations of the leads this person entered, was given, or was told to do the site visit for: their projects, whatever name is typed on the project."""
+    from django.db.models import Q
+    from .models import Lead, Task
+    ids = set(Lead.objects.filter(quotation_id__isnull=False).filter(Q(entered_by=user) | Q(assigned_to=user) | Q(assigned_to2=user)
+                                                                       | Q(site_who=user) | Q(quote_who=user) | Q(call_who=user) | Q(follow_who=user)).values_list("quotation_id", flat=True))
+    lead_ids = set()
+    for d in Task.objects.filter(assigned_to=user, details__contains="[lead:").values_list("details", flat=True):
+        import re
+        m = re.search(r"\[lead:(\d+):", d or "")
+        if m:
+            lead_ids.add(int(m.group(1)))
+    if lead_ids:
+        ids |= set(Lead.objects.filter(pk__in=lead_ids, quotation_id__isnull=False).values_list("quotation_id", flat=True))
+    return ids
+
+
+def is_my_project(w, user, my_qids=()):
     """Theirs when their name is the sales person or the site in-charge / engineer of the project (or of its payment record)."""
     names = [n for n in {(user.get_username() or "").lower(), (user.first_name or "").lower()} if n]
     fields = [w.sales_person, w.engineer, w.estimator]
     if getattr(w, "collection_id", None):
         fields.append(w.collection.sales_name)
     text = " ".join((f or "").lower() for f in fields)
-    return any(n in text for n in names)
+    qid = w.quotation_id or (w.collection.quotation_id if getattr(w, "collection_id", None) else None)
+    return any(n in text for n in names) or bool(qid and qid in my_qids)
 
 
 def switch(request):
