@@ -71,9 +71,9 @@ class SalesTargetAdmin(admin.ModelAdmin):
 
 @admin.register(Lead)
 class LeadAdmin(admin.ModelAdmin):
-    list_display = ("customer_name", "phone", "priority", "need", "entered_by", "assigned_to", "assigned_to2", "done", "created_at")
+    list_display = ("customer_name", "phone", "bda_name", "priority", "need", "entered_by", "assigned_to", "assigned_to2", "done", "created_at")
     list_filter = ("priority", "need", "done")
-    search_fields = ("customer_name", "phone")
+    search_fields = ("customer_name", "phone", "bda_name")
 
 
 admin.site.register(SiteDetails)

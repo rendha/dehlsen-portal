@@ -38,9 +38,10 @@ class ProductAdmin(admin.ModelAdmin):
 class QuotationAdmin(admin.ModelAdmin):
     list_display = (
         'offer_no',
-        'customer_name',
+        'customer',
+        'quotation_for',
+        'prepared_by',
         'is_customer',
-        'business_name',
         'location',
         'capacity',
         'date',
@@ -60,6 +61,14 @@ class QuotationAdmin(admin.ModelAdmin):
         'category',
         'date',
     )
+
+    @admin.display(description="Customer (business name)", ordering="business_name")
+    def customer(self, obj):
+        return obj.business_name or obj.customer_name
+
+    @admin.display(description="Quotation for (sales person / BDA)", ordering="customer_name")
+    def quotation_for(self, obj):
+        return obj.customer_name
 
 @admin.register(QuotationItem)
 class QuotationItemAdmin(admin.ModelAdmin):
