@@ -1,0 +1,156 @@
+"""Flow check: lead -> Won -> project -> My view -> journey.   Run:  py manage.py test portal.tests_flow -v 2
+Uses a throw-away test database (your real data is never touched)."""
+import datetime
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
+
+from . import journey, viewmode
+from .models import Lead, LeadEvent, ProjectEvent, ProjectWork, SiteDetails, Task
+from .project_sync import ensure_projects
+
+User = get_user_model()
+
+
+def make_quotation(business, offer):
+    from quotations.models import Quotation
+    return Quotation.objects.create(offer_no=offer, business_name=business, customer_name="Imran", phone="9846000001", date=datetime.date(2026, 10, 29),
+                                    is_customer=True, counted=True)
+
+
+class FlowTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.imran = User.objects.create_user("imran", password="x", first_name="Imran")
+        cls.riswan = User.objects.create_user("riswan", password="x", first_name="Riswan")
+        from .models import Profile
+        for u in (cls.imran,):                                  # Imran is a director on the real portal
+            prof, _ = Profile.objects.get_or_create(user=u)
+            prof.director = True
+            prof.save()
+        cls.q = make_quotation("Dr Test", "T/1")
+        cls.lead = Lead.objects.create(customer_name="Dr Test", phone="9846000001", entered_by=cls.imran, assigned_to=cls.imran, quotation_id=cls.q.id)
+        LeadEvent.objects.create(lead=cls.lead, by=cls.imran, kind="won", text="marked the lead WON")
+
+    def test_1_project_is_named_after_the_business_not_the_salesperson(self):
+        created, linked = ensure_projects(quotation_ids=[self.q.id])
+        self.assertEqual((created, linked), (1, 0))
+        w = ProjectWork.objects.get(quotation_id=self.q.id)
+        self.assertEqual(w.name, "Dr Test")
+
+    def test_2_won_lead_project_is_in_imrans_my_view_not_riswans(self):
+        ensure_projects(quotation_ids=[self.q.id])
+        w = ProjectWork.objects.get(quotation_id=self.q.id)
+        mine = viewmode.my_quotation_ids(self.imran)
+        self.assertTrue(viewmode.is_my_project(w, self.imran, mine))
+        self.assertFalse(viewmode.is_my_project(w, self.riswan, viewmode.my_quotation_ids(self.riswan)))
+
+    def test_3_riswans_site_visit_task_makes_it_his_project_too(self):
+        ensure_projects(quotation_ids=[self.q.id])
+        w = ProjectWork.objects.get(quotation_id=self.q.id)
+        from .models import TaskType
+        tt = TaskType.objects.first() or TaskType.objects.create(name="Site visit")
+        Task.objects.create(task_type=tt, assigned_to=self.riswan, due_date=datetime.date.today(), details="[lead:%d:won] site visit" % self.lead.pk)
+        self.assertTrue(viewmode.is_my_project(w, self.riswan, viewmode.my_quotation_ids(self.riswan)))
+
+    def test_4_journey_shows_booked_details_site_details_and_stage_ticks(self):
+        ensure_projects(quotation_ids=[self.q.id])
+        w = ProjectWork.objects.get(quotation_id=self.q.id)
+        SiteDetails.objects.create(lead=self.lead, roof_length="40", roof_width="20", updated_by=self.riswan)
+        w.panel_make, w.panel_count = "Adani", 12
+        w.save()
+        ProjectEvent.objects.create(work=w, by=self.riswan, text="Panel ticked")
+        events, summary, due = journey.build(w)
+        texts = [e["text"] for e in events]
+        self.assertTrue(any(t.startswith("Booked") for t in texts), texts)
+        self.assertTrue(any("Site details entered" in t for t in texts), texts)
+        panel = next(e for e in events if e["text"] == "Panel ticked")
+        self.assertIn("Adani", [b for _, b in panel["detail"]])
+        booked = next(e for e in events if e["text"] == "Booked")
+        self.assertTrue(any(a == "Customer" for a, _ in booked["detail"]))
+
+    def test_5_my_view_page_lists_live_projects_only_newest_first(self):
+        ensure_projects(quotation_ids=[self.q.id])
+        ProjectWork.objects.create(name="Old Done", name_key="olddone", commission_date=datetime.date(2026, 1, 1), sales_person="Imran", phone="9000000000")
+        self.client.force_login(self.imran)
+        s = self.client.session
+        s["view"] = "mine"
+        s.save()
+        resp = self.client.get("/progress/")
+        self.assertEqual(resp.status_code, 200)
+        names = [r["name"] for r in resp.context["rows"]]
+        self.assertIn("Dr Test", names)
+        self.assertNotIn("Old Done", names)
+
+    def test_6_project_page_in_my_view_has_no_forms(self):
+        ensure_projects(quotation_ids=[self.q.id])
+        w = ProjectWork.objects.get(quotation_id=self.q.id)
+        self.client.force_login(self.imran)
+        s = self.client.session
+        s["view"] = "mine"
+        s.save()
+        resp = self.client.get("/progress/%d/" % w.pk)
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode()
+        self.assertIn("Journey", html)
+        self.assertNotIn("Contractor labour", html)
+
+
+class StoreAndPaymentTests(TestCase):
+    """Store issues -> stage ticks + 'Material dispatched'; Accounts payments -> journey lines."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.imran = User.objects.create_user("imran", password="x", first_name="Imran")
+        cls.q = make_quotation("Dr Store", "T/2")
+        ensure_projects(quotation_ids=[cls.q.id])
+        cls.w = ProjectWork.objects.get(quotation_id=cls.q.id)
+
+    def _store_customer(self, status):
+        from store.models import Customer, Line
+        c = Customer.objects.create(name="Dr Store", quotation_id=self.q.id)
+        Line.objects.create(customer=c, group="bos", name="MC4 connector", quantity=10, store_status=status)
+        Line.objects.create(customer=c, group="bos", name="Earthing rod", quantity=1, store_status=status)
+        return c
+
+    def test_7_store_issued_bos_ticks_the_stage_and_logs_the_journey(self):
+        from .project_work import auto_ticks
+        c = self._store_customer("done")
+        w = ProjectWork.objects.get(pk=self.w.pk)
+        self.assertFalse(w.bos)
+        ticked = auto_ticks(w, c)
+        self.assertIn("bos", ticked)
+        self.assertTrue(w.bos)
+
+    def test_8_store_not_issued_does_not_tick(self):
+        from .project_work import auto_ticks
+        c = self._store_customer("pending")
+        w = ProjectWork.objects.get(pk=self.w.pk)
+        self.assertFalse(auto_ticks(w, c))
+        self.assertFalse(w.bos)
+
+    def test_9_material_dispatched_line_appears_once_all_items_are_issued(self):
+        self._store_customer("done")
+        events, _s, _d = journey.build(ProjectWork.objects.get(pk=self.w.pk))
+        self.assertTrue(any(e["text"].startswith("Material dispatched") for e in events), [e["text"] for e in events])
+        events2, _s, _d = journey.build(ProjectWork.objects.get(pk=self.w.pk))          # a second look does not add a second line
+        self.assertEqual(sum(e["text"].startswith("Material dispatched") for e in events2), 1)
+
+    def test_10_no_dispatched_line_while_something_is_pending(self):
+        self._store_customer("pending")
+        events, _s, _d = journey.build(ProjectWork.objects.get(pk=self.w.pk))
+        self.assertFalse(any(e["text"].startswith("Material dispatched") for e in events))
+
+    def test_11_confirmed_payment_shows_in_journey_unconfirmed_does_not(self):
+        from .models import Collection, Payment
+        w = ProjectWork.objects.get(pk=self.w.pk)
+        col = Collection.objects.create(project_id="DE-TEST-1", customer="Dr Store", sales_name="Imran", quotation_id=self.q.id)
+        w.collection = col
+        w.save()
+        Payment.objects.create(collection=col, amount=50000, date=datetime.date(2026, 11, 10), stage="advance", entered_by=self.imran, confirmed=True)
+        Payment.objects.create(collection=col, amount=7777, date=datetime.date(2026, 11, 11), stage="other", entered_by=self.imran, confirmed=False)
+        events, _s, _d = journey.build(ProjectWork.objects.get(pk=w.pk))
+        texts = [e["text"] for e in events]
+        self.assertTrue(any("50,000" in t for t in texts), texts)
+        self.assertFalse(any("7,777" in t for t in texts), texts)

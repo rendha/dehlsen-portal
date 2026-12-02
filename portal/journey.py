@@ -177,6 +177,9 @@ def build(w):
         add(sc.created_at, "store", "Material list prepared")
         add(sc.sent_at, "store", "Material list sent to the store")
         lines = list(sc.lines.all())
+        if lines and not w.commissioned and all(l.store_status == "done" for l in lines):      # the store has issued everything = material dispatched (stamped the first time it is seen)
+            if not ProjectEvent.objects.filter(work=w, text__startswith="Material dispatched").exists():
+                ProjectEvent.objects.create(work=w, by=None, text="Material dispatched - all %d items issued by the store" % len(lines))
         if lines:
             done = sum(1 for l in lines if l.store_status == "done")
             summary.append("Material: %d of %d items ready at the store" % (done, len(lines)))

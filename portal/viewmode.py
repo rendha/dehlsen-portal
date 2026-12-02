@@ -75,10 +75,10 @@ def my_quotation_ids(user):
         ids |= set(Lead.objects.filter(pk__in=lead_ids, quotation_id__isnull=False).values_list("quotation_id", flat=True))
     # Won leads of this person (with or without a quotation): matched to the project by phone or name
     from .project_sync import _compact, _last10
-    mine = Lead.objects.filter(events__kind="won").filter(Q(entered_by=user) | Q(assigned_to=user) | Q(assigned_to2=user) | Q(site_who=user)
-                                                          | Q(quote_who=user) | Q(call_who=user) | Q(follow_who=user)).distinct()
+    cond = (Q(entered_by=user) | Q(assigned_to=user) | Q(assigned_to2=user) | Q(site_who=user) | Q(quote_who=user) | Q(call_who=user) | Q(follow_who=user))
     if lead_ids:
-        mine = mine | Lead.objects.filter(pk__in=lead_ids, events__kind="won")
+        cond |= Q(pk__in=lead_ids)
+    mine = Lead.objects.filter(events__kind="won").filter(cond)
     for l in mine.distinct():
         if _last10(l.phone):
             ids.add("p:" + _last10(l.phone))

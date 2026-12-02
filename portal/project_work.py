@@ -354,8 +354,10 @@ def _rows_for(request):
         if viewmode.project_mine(request):                          # Riswan / Fidha on My view: only their own projects
             mine_q = viewmode.my_quotation_ids(user)
             works = [w for w in works if viewmode.is_my_project(w, user, mine_q)]
-    except Exception:
-        pass
+    except Exception:                                       # never fall back to showing everybody's projects in My view
+        import logging
+        logging.getLogger(__name__).exception("My view filter failed")
+        works = []
     if not (editor or director):
         keys = sales.keys_of(user)
         works = [w for w in works if w.collection_id and payments.is_mine(keys, w.collection.sales_name)]

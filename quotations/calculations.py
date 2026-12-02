@@ -745,18 +745,22 @@ def _compute(quotation):
 
     # ---- HYBRID: the battery (as many as chosen) and its MCCB box are added to the cost ----
     if is_hybrid(quotation):
-        battery_name = clean_text(getattr(quotation, "battery_type", ""))
-        battery = find_product("battery", name=battery_name) if battery_name else None
-        if battery is None:
-            battery = default_hybrid_battery(components.get("inverter", {}).get("name", ""))
-        battery_quantity = max(int(getattr(quotation, "battery_quantity", 1) or 1), 1)
-        price("battery", "Battery", battery, battery_quantity,
-              "No battery rate found. Add it in Admin > Products (category Battery (hybrid)).")
-        if battery is not None:
-            selected["battery_type"] = battery.name
-        battery_box = find_product("battery_box")
-        if battery_box is not None:                       # optional: no active box product = no box in the price
-            price("battery_box", "Battery MCCB box", battery_box, 1, "")
+        raw_qty = getattr(quotation, "battery_quantity", 1)
+        battery_quantity = 1 if raw_qty is None else max(int(raw_qty), 0)       # 0 = a hybrid system without a battery (the battery and its box are left out)
+        if battery_quantity > 0:
+            battery_name = clean_text(getattr(quotation, "battery_type", ""))
+            battery = find_product("battery", name=battery_name) if battery_name else None
+            if battery is None:
+                battery = default_hybrid_battery(components.get("inverter", {}).get("name", ""))
+            price("battery", "Battery", battery, battery_quantity,
+                  "No battery rate found. Add it in Admin > Products (category Battery (hybrid)).")
+            if battery is not None:
+                selected["battery_type"] = battery.name
+            battery_box = find_product("battery_box")
+            if battery_box is not None:                       # optional: no active box product = no box in the price
+                price("battery_box", "Battery MCCB box", battery_box, 1, "")
+        else:
+            selected["battery_type"] = ""
 
     # ---- ENPHASE: one Q cable per panel and the gateway, relay, CTs and Q Terms of the sheet ----
     if micro_name:

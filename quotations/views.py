@@ -737,11 +737,11 @@ def quotation_detail(request, quotation_id):
         if is_hybrid(quotation):
             quotation.battery_type = clean_text(request.POST.get("battery_type"))
             try:
-                battery_quantity = int(clean_text(request.POST.get("battery_quantity")) or 1)
+                battery_quantity = int(clean_text(request.POST.get("battery_quantity")) or "1")
             except ValueError:
                 return HttpResponseBadRequest("The number of batteries must be a whole number.")
-            if battery_quantity < 1 or battery_quantity > 50:
-                return HttpResponseBadRequest("The number of batteries must be between 1 and 50.")
+            if battery_quantity < 0 or battery_quantity > 50:
+                return HttpResponseBadRequest("The number of batteries must be between 0 (no battery) and 50.")
             quotation.battery_quantity = battery_quantity
 
         # ---- DC cable / AC wire: product + editable quantity ----
@@ -852,7 +852,7 @@ def quotation_detail(request, quotation_id):
             "structure_kind": structure_kind(quotation.structure_type),
             "inverter_products": inverter_products,
             "is_hybrid": hybrid,
-            "battery_quantity_options": sorted(set(range(1, 11)) | {int(quotation.battery_quantity or 1)}),
+            "battery_quantity_options": sorted(set(range(0, 11)) | {int(quotation.battery_quantity if quotation.battery_quantity is not None else 1)}),
             "battery_products": Product.objects.filter(category="battery", is_active=True, rate__gt=0).order_by("name"),
             "inverter_kw_options": kw_options,
             "dc_cable_products": Product.objects.filter(category="dc_cable", is_active=True, rate__gt=0).order_by("name"),

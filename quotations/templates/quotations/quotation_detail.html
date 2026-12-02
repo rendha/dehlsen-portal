@@ -400,7 +400,7 @@
                 <label for="battery_quantity">Number of batteries</label>
                 <select name="battery_quantity" id="battery_quantity">
                     {% for n in battery_quantity_options %}
-                        <option value="{{ n }}" {% if quotation.battery_quantity == n %}selected{% endif %}>{{ n }}</option>
+                        <option value="{{ n }}" {% if quotation.battery_quantity == n %}selected{% endif %}>{% if n == 0 %}0 - no battery{% else %}{{ n }}{% endif %}</option>
                     {% endfor %}
                 </select>
             </div>
