@@ -24,7 +24,7 @@ def model():
 
 
 def _call(key, system, user_content, max_tokens, timeout):
-    body = json.dumps({"model": model(), "max_tokens": max_tokens, "system": system,
+    body = json.dumps({"model": model(), "max_tokens": max_tokens, "system": system, "thinking": {"type": "disabled"},     # short answers: no thinking, or it uses up max_tokens before any text
                        "messages": [{"role": "user", "content": user_content}]}).encode("utf-8")
     req = urllib.request.Request(API, data=body, method="POST", headers={
         "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
