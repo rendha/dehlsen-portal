@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 
-from .models import BDA, Campaign, Collection, Payment, Lead, SiteDetails, Place, Profile, ProjectWork, PushSubscription, SalesTarget, Task, TaskPerson, TaskType
+from .models import Meeting, BDA, Campaign, Collection, Payment, Lead, SiteDetails, Place, Profile, ProjectWork, PushSubscription, SalesTarget, Task, TaskPerson, TaskType
 
 User = get_user_model()
 
@@ -113,3 +113,12 @@ class CampaignAdmin(admin.ModelAdmin):
     list_display = ("name", "channel", "place", "start_date", "end_date", "spent", "active")
     list_filter = ("channel", "active")
     search_fields = ("name", "place")
+
+
+@admin.register(Meeting)
+class MeetingAdmin(admin.ModelAdmin):
+    """Meetings: open one and use Delete to remove it (its points, attendees and actions go with it)."""
+    list_display = ("title", "date", "venue", "status", "created_by")
+    list_filter = ("status",)
+    search_fields = ("title", "venue")
+
