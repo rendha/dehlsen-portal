@@ -154,3 +154,49 @@ class StoreAndPaymentTests(TestCase):
         texts = [e["text"] for e in events]
         self.assertTrue(any("50,000" in t for t in texts), texts)
         self.assertFalse(any("7,777" in t for t in texts), texts)
+
+
+class CompanyBotTests(TestCase):
+    """Only admin, Imran, Rijul, Fousan and Siraj get the money / company data; everyone else does not."""
+
+    def test_12_only_the_five_people_are_allowed(self):
+        from . import company_ai
+        for name in ("imran", "rijul", "fousan", "siraj"):
+            self.assertTrue(company_ai.allowed(User.objects.create_user(name, password="x")), name)
+        self.assertTrue(company_ai.allowed(User.objects.create_superuser("admin", "a@a.in", "x")))
+        for name in ("riswan", "fidha", "sahala", "hudha"):
+            self.assertFalse(company_ai.allowed(User.objects.create_user(name, password="x")), name)
+        self.assertTrue(company_ai.allowed(User.objects.create_user("zzz", password="x", first_name="Imran")))      # the first name counts too
+
+    def test_13_snapshot_builds_with_money_projects_and_trend(self):
+        from . import company_ai
+        from .models import Collection, Payment
+        q = make_quotation("Dr Money", "T/9")
+        ensure_projects(quotation_ids=[q.id])
+        col = Collection.objects.create(project_id="DE-T-9", customer="Dr Money", sales_name="Imran", net_value=500000, received=100000)
+        Payment.objects.create(collection=col, amount=100000, date=datetime.date.today(), stage="advance", confirmed=True)
+        text = company_ai.snapshot()
+        for needle in ("MONEY IN", "5,00,000" if False else "500,000", "Dr Money", "PROJECTS", "WEEKLY TREND"):
+            self.assertIn(needle, text, needle)
+
+    def test_14_chat_gives_the_company_data_only_to_allowed_people(self):
+        from unittest import mock
+        from . import ai, ai_views
+        got = {}
+
+        def fake(system, user, **kw):
+            got["user"] = user
+            got["system"] = system
+            return {"reply": "ok", "new_lead": None}, ""
+        for name, expect in (("imran", True), ("sahala", False)):
+            u = User.objects.create_user(name, password="x", first_name=name.title())
+            if name == "imran":
+                from .models import Profile
+                p, _ = Profile.objects.get_or_create(user=u)
+                p.director = True
+                p.save()
+            self.client.force_login(u)
+            with mock.patch.object(ai, "ask_json", side_effect=fake):
+                r = self.client.post("/ai/chat/", data='{"messages":[{"role":"user","content":"how are we doing"}]}', content_type="application/json")
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual("Company data (money, projects, trends)" in got["user"], expect, name)

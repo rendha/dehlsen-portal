@@ -10,9 +10,13 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from . import ai, ai_summary
+import logging
+
+from . import ai, ai_summary, company_ai
 from .models import Lead, SitePhoto
 from . import views
+
+log = logging.getLogger(__name__)
 
 User = get_user_model()
 
@@ -162,7 +166,14 @@ def ask_portal(request):
     question = (request.POST.get("q", "") if request.method == "POST" else "").strip()[:500]
     answer = error = ""
     if question:
-        answer, error = ai.ask(ASK_SYSTEM, "Data from the portal:\n%s\n\nQuestion: %s" % (ai_summary.leads_snapshot(), question), max_tokens=500, timeout=60)
+        data_text, system = ai_summary.leads_snapshot(), ASK_SYSTEM
+        if company_ai.allowed(request.user):
+            try:
+                data_text += "\n\nCompany data (money, projects, trends):\n" + company_ai.snapshot()
+                system += "\n" + company_ai.COMPANY_RULES
+            except Exception:
+                log.exception("company data for the bot failed")
+        answer, error = ai.ask(system, "Data from the portal:\n%s\n\nQuestion: %s" % (data_text, question), max_tokens=700, timeout=60)
     return render(request, "portal/ask.html", {"q": question, "answer": answer, "error": error, "model": ai.model()})
 
 
@@ -203,10 +214,16 @@ def _chat(request):
             msgs.append("%s: %s" % ("Person" if m["role"] == "user" else "Assistant", str(m["content"]).strip()[:600]))
     if not msgs or not msgs[-1].startswith("Person:"):
         return JsonResponse({"error": "Type or say something first."})
-    see_all = (views._is_director(request.user) or views._is_lead_head(request.user)) and not viewmode.mine_mode(request)
+    see_all = ((views._is_director(request.user) or views._is_lead_head(request.user)) and not viewmode.mine_mode(request)) or company_ai.allowed(request.user)     # the five company people ask about everything, whatever view they are in
     people = ", ".join(views._person(u) for u in User.objects.filter(is_active=True).order_by("first_name", "username"))
     system = CHAT_SYSTEM % {"who": views._person(request.user), "scope": "every lead and task in the company" if see_all else "only the leads he entered or was given, and only his own tasks"}
     data_text = ai_summary.leads_snapshot(user=request.user, own_only=not see_all)
+    if see_all and company_ai.allowed(request.user):             # admin, Imran, Rijul, Fousan, Siraj: also the money, projects and trends of the whole company
+        try:
+            data_text += "\n\nCompany data (money, projects, trends):\n" + company_ai.snapshot()
+            system += "\n" + company_ai.COMPANY_RULES
+        except Exception:
+            log.exception("company data for the bot failed")
     data, error = ai.ask_json(system, "People list: %s\n\nPortal data:\n%s\n\nConversation so far:\n%s" % (people, data_text, "\n".join(msgs)), max_tokens=1500, timeout=60, plain_ok=True)
     if error:
         return JsonResponse({"error": error})
