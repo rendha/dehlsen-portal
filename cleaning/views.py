@@ -1439,6 +1439,7 @@ def edit_schedule_view(request, pk):
         if form.is_valid():
 
             schedule = form.save()
+            _close_earlier_partials(schedule)
             if schedule.status != old_status and schedule.status in ('Rescheduled', 'Cancelled', 'Partially done'):
                 _log_reason(schedule, schedule.status, schedule.reason)
 
@@ -1562,6 +1563,7 @@ def update_schedule_status_view(request, pk):
         'completed_at',
         'updated_at',
     ])
+    _close_earlier_partials(schedule)
     if new_status in ('Rescheduled', 'Cancelled', 'Partially done'):
         _log_reason(schedule, new_status, reason)
 
@@ -1582,6 +1584,21 @@ STATUS_COLORS = {
 }
 
 
+def _close_earlier_partials(schedule):
+    """When the balance visit is Completed, the earlier 'Partially done' visits it continued are Completed too."""
+    if schedule.status != 'Completed':
+        return
+    prev, seen = schedule.previous, 0
+    while prev is not None and seen < 20:
+        if prev.status == 'Partially done':
+            prev.status = 'Completed'
+            if not prev.completed_at:
+                prev.completed_at = schedule.completed_at or timezone.now()
+            prev.save(update_fields=['status', 'completed_at', 'updated_at'])
+        prev = prev.previous
+        seen += 1
+
+
 def _visit_links(schedule):
     """'Continued from 5 Dec (Partially done)' / 'Next visit: 12 Dec (Scheduled)' for the visit popup."""
     lines = []
@@ -1591,6 +1608,9 @@ def _visit_links(schedule):
     for n in schedule.next_visits.all():
         if n.status != 'Cancelled':
             lines.append('Next visit: %s (%s)' % (n.scheduled_date.strftime('%d %b %Y'), n.status))
+            if n.status == 'Completed':
+                done = timezone.localtime(n.completed_at).date() if n.completed_at else n.scheduled_date
+                lines.append('Balance work completed on %s' % done.strftime('%d %b %Y'))
     return '\n'.join(lines)
 
 
@@ -2019,6 +2039,7 @@ def employee_add_job_view(request):
                         'completed_at',
                         'updated_at',
                     ])
+                    _close_earlier_partials(schedule)
 
             messages.success(
                 request,
