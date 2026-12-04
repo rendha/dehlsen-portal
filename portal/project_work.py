@@ -413,7 +413,7 @@ def _my_view(request):
         return False
 
 
-def newest_first(rows):
+def newest_first(rows, keep_finished=False):
     """My view: only live projects (commissioned ones are not listed); the one updated last comes first."""
     def key(r):
         ev = r.get("latest")
@@ -424,7 +424,7 @@ def newest_first(rows):
         u = timezone.localtime(r["w"].updated_at).replace(tzinfo=None) if r["w"].updated_at else datetime.datetime.min
         return max(t, b, c, u)
     def pending(r):           # commissioned = finished (old Excel data too): not listed
-        return not r["finished"]
+        return keep_finished or not r["finished"]
     return sorted([r for r in rows if pending(r)], key=key, reverse=True)
 
 
@@ -445,7 +445,9 @@ def progress(request):
     stage = request.GET.get("stage") if request.GET.get("stage") in set(STAGE_KEYS) | {"none", "done"} else ""
 
     def _hay(r):
-        return " ".join([r["w"].name, r["name"], r["w"].location or "", r["w"].phone or "", _owner(r["w"]), r["now"], _ALIASES.get(r["now_key"], "")]).lower()
+        bd = r["w"].booking_date
+        month = (bd.strftime("%B %b %Y %m/%Y") + " booked") if bd else ""          # "november", "nov", "2026": the projects booked that month
+        return " ".join([r["w"].name, r["name"], r["w"].location or "", r["w"].phone or "", _owner(r["w"]), r["now"], _ALIASES.get(r["now_key"], ""), stage_of(r["w"]), month]).lower()
     from .project_dashboard import FILTERS, STAGES as STAGES15, stage_of
     st_pick = request.GET.get("st") if request.GET.get("st") in STAGES15 else ""
     st_counts = {}
@@ -461,6 +463,8 @@ def progress(request):
     ff = request.GET.get("f") if request.GET.get("f") in FILTERS else ""
     if ff:
         pick = lambda r: FILTERS[ff][1](r["w"])           # a dashboard card: look at ALL projects with this condition
+    if stage == "done" and tab == "live":
+        pick = lambda r: True                                  # the Commissioned chip lists the commissioned customers
     shown = [r for r in rows if (pick(r) or q) and (not ff or FILTERS[ff][1](r["w"])) and (not st_pick or stage_of(r["w"]) == st_pick) and (not stage or (r["finished"] if stage == "done" else (not r["finished"] and r["now_key"] == stage))) and (not q or q in _hay(r))]
     risk_total = sum((r["ex"]["gap"] for r in rows if r["risk"]), Decimal(0))
     if tab == "risk":
@@ -476,8 +480,33 @@ def progress(request):
         for r in shown:
             by_stage.setdefault(stage_of(r["w"]), []).append(r)
         groups = [{"stage": s, "rows": by_stage[s]} for s in order if s in by_stage]
-    more = (not grouped) and len(shown) > 120 and request.GET.get("all") != "1"
-    return render(request, "portal/progress.html", {"grouped": grouped, "groups": groups,
+    grid = tab == "live" and not ff and not st_pick and request.GET.get("view") != "board"     # opens as one row per customer, one pill per stage; the stage chips filter it
+    grid_cols, grid_rows = [], []
+    if grid:
+        items = [(k, l) for k, l, _w in WORK_ITEMS]
+        grid_cols = ["Booked"] + [l for _k, l in items] + ["Commissioned"]
+        evs = {}
+        for e in ProjectEvent.objects.filter(work_id__in=[r["w"].pk for r in shown]).order_by("created_at", "id"):
+            evs.setdefault(e.work_id, []).append(e)
+
+        def _when(w, label):
+            hit = None
+            for e in evs.get(w.pk, []):
+                t = (e.text or "").lower()
+                if t.startswith(label.lower()) and t.endswith("ticked") and "un-ticked" not in t:
+                    hit = e
+            return timezone.localtime(hit.created_at).strftime("%d %b") if hit else ""
+        for r in sorted(shown, key=lambda r: (timezone.localtime(r["w"].created_at).date() if r["w"].created_at else datetime.date.min, r["w"].booking_date or r["w"].commission_date or datetime.date.min, r["w"].pk), reverse=True):      # the newest project (when it came in) first; ticking a stage never moves a row
+            w = r["w"]
+            cells = [{"label": "Booked", "done": bool(w.booking_date or w.project_id), "date": w.booking_date.strftime("%d %b") if w.booking_date else ""}]
+            for k, l in items:
+                cells.append({"key": k, "label": l, "done": bool(getattr(w, k, False)), "date": _when(w, l)})
+            cells.append({"label": "Commissioned", "done": bool(r["finished"]), "date": w.commission_date.strftime("%d %b") if w.commission_date else ""})
+            ev = r.get("latest")
+            grid_rows.append({"r": r, "cells": cells, "extra": stage_of(w) if stage_of(w) in ("On Hold", "Cancelled", "Not Updated") else "", "remark": (ev.text if ev else ""),
+                              "when": timezone.localtime(ev.created_at).strftime("%d %b") if ev else ""})
+    more = (not grouped) and (not grid) and len(shown) > 120 and request.GET.get("all") != "1"
+    return render(request, "portal/progress.html", {"grouped": grouped, "groups": groups, "grid": grid, "grid_cols": grid_cols, "grid_rows": grid_rows,
         "rows": shown[:120] if more else shown, "f_label": FILTERS[ff][0] if ff else "", "f": ff, "st": st_pick, "stage_chips": stage_chips, "work_chips": work_chips, "tab_label": dict(TABS)[tab] if tab != "all" else "", "more": more, "total_shown": len(shown), "tabs": [(k, l, counts[k]) for k, l in TABS], "tab": tab, "q": q,
         "editor": editor, "dates_editor": editor or _is_doc_person(user), "director": director, "risk_total": risk_total, "red_limit": EXPOSURE_RED, "stages": ProjectWork.STAGES, "stage": stage, "feas_choices": ProjectWork.FEASIBILITY})
 

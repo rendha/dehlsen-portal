@@ -62,6 +62,8 @@
 <a class="chip {% if prio == 'hot' %}on{% endif %}" href="?by={{ by }}&p=hot{% if who %}&who={{ who }}{% endif %}{% if show_done %}&done=1{% endif %}">Hot</a>
 <a class="chip {% if prio == 'medium' %}on{% endif %}" href="?by={{ by }}&p=medium{% if who %}&who={{ who }}{% endif %}{% if show_done %}&done=1{% endif %}">Medium</a>
 <a class="chip {% if prio == 'cold' %}on{% endif %}" href="?by={{ by }}&p=cold{% if who %}&who={{ who }}{% endif %}{% if show_done %}&done=1{% endif %}">Cold</a>
+<a class="chip {% if res == 'won' %}on{% endif %}" href="?by={{ by }}&res=won{% if who %}&who={{ who }}{% endif %}">Won</a>
+<a class="chip {% if res == 'lost' %}on{% endif %}" href="?by={{ by }}&res=lost{% if who %}&who={{ who }}{% endif %}">Lost</a>
 <a class="chip {% if show_done %}on{% endif %}" href="?by={{ by }}{% if who %}&who={{ who }}{% endif %}{% if prio %}&p={{ prio }}{% endif %}{% if not show_done %}&done=1{% endif %}">Include done</a>
 </div>
 {% for l in items %}{% if l.won and not l.done %}{% ifchanged l.won %}<h3 style="margin:18px 2px 8px;font-size:15px;color:var(--green)">&#10004; Won</h3>{% endifchanged %}{% endif %}<div class="lead {% if l.lost %}lost{% elif l.done %}done{% elif l.won_mark %}won{% endif %}" id="l{{ l.id }}">

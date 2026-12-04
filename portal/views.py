@@ -57,7 +57,8 @@ def leads(request):
     prio = request.GET.get("p", "")
     if prio not in ("hot", "medium", "cold"):
         prio = ""
-    show_done = request.GET.get("done") == "1"
+    res = request.GET.get("res") if request.GET.get("res") in ("won", "lost") else ""      # Won / Lost filter
+    show_done = request.GET.get("done") == "1" or bool(res)
     summary = []
     if head:
         open_leads = list(base.filter(done=False))
@@ -92,6 +93,8 @@ def leads(request):
         qs = qs.filter(done=False)
     order = {"hot": 0, "medium": 1, "cold": 2}
     items = _attach_stages(list(qs))
+    if res:
+        items = [l for l in items if (l.stage == "confirmed") == (res == "won") and (res == "won" or l.lost or l.stage == "lost")]
     for l in items:
         l.won = l.stage == "confirmed"                 # Won leads go to the bottom, under their own heading
     items = _attach_track(sorted(items, key=lambda l: (l.done, l.won, order[l.priority], -l.created_at.timestamp())))
@@ -113,7 +116,7 @@ def leads(request):
         ]
     return render(request, "portal/leads.html", {
         "attention": attention, "attention_total": sum(a["n"] for a in attention), "head": head, "summary": summary, "totals": totals, "items": items, "by": by, "who": who, "who_name": who_name,
-        "prio": prio, "show_done": show_done, "camp": camp,
+        "prio": prio, "show_done": show_done, "camp": camp, "res": res,
         "people_options": [{"id": u.id, "name": _person(u)} for u in User.objects.filter(is_active=True).order_by("first_name", "username")],
     })
 
