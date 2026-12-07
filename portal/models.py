@@ -889,3 +889,76 @@ class LeaveRequest(models.Model):
 
     class Meta:
         ordering = ["-start", "-id"]
+
+
+class PayrollSettings(models.Model):
+    """The rates used to work out a salary.  One row (pk=1).  Change them here when a rule changes; ask the accountant to confirm them."""
+    pf_employee_pct = models.DecimalField(max_digits=5, decimal_places=2, default=12)
+    pf_employer_pct = models.DecimalField(max_digits=5, decimal_places=2, default=12)
+    pf_wage_ceiling = models.DecimalField(max_digits=10, decimal_places=2, default=15000, help_text="PF is worked out on basic pay up to this amount.")
+    esi_employee_pct = models.DecimalField(max_digits=5, decimal_places=2, default=0.75)
+    esi_employer_pct = models.DecimalField(max_digits=5, decimal_places=2, default=3.25)
+    esi_gross_limit = models.DecimalField(max_digits=10, decimal_places=2, default=21000, help_text="ESI applies only when the monthly gross is not more than this.")
+
+    @classmethod
+    def get(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+class SalaryProfile(models.Model):
+    """Monthly salary terms of one person."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="salary_profile")
+    basic = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    allowances = models.DecimalField(max_digits=10, decimal_places=2, default=0, help_text="HRA, travel and other fixed allowances together.")
+    pf_applicable = models.BooleanField("PF", default=False)
+    esi_applicable = models.BooleanField("ESI", default=False)
+    professional_tax = models.DecimalField(max_digits=8, decimal_places=2, default=0, help_text="Taken every month (a half-yearly amount divided by 6).")
+    joined_on = models.DateField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return str(self.user)
+
+
+class Advance(models.Model):
+    """Money given to a person in advance, taken back in monthly parts from the salary."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="salary_advances")
+    date = models.DateField(default=timezone.localdate)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    monthly_deduction = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    recovered = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+
+    @property
+    def balance(self):
+        return self.amount - self.recovered
+
+
+class Payslip(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="payslips")
+    month = models.DateField(help_text="First day of the month.")
+    days_in_month = models.PositiveSmallIntegerField(default=30)
+    lop_days = models.DecimalField("Loss of pay days", max_digits=4, decimal_places=1, default=0)
+    basic = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    allowances = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    bonus = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    gross = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    pf_employee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    pf_employer = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    esi_employee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    esi_employer = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    professional_tax = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    advance_deduction = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    other_deduction = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    net = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    note = models.CharField(max_length=200, blank=True)
+    paid = models.BooleanField(default=False)
+    paid_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        unique_together = [("user", "month")]
+        ordering = ["-month", "user_id"]

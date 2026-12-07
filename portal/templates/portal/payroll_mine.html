@@ -1,0 +1,6 @@
+{% extends "portal/base.html" %}
+{% block title %}My payslips · Dehlsen Energy{% endblock %}
+{% block body %}<div class="app" style="max-width:640px;margin:0 auto">
+<div class="top"><div><h1>My payslips</h1><small>Only you can see these</small></div><a class="pill" href="{% url 'attendance' %}">&lsaquo; Attendance</a></div>
+{% for s in slips %}<a href="{% url 'payslip' s.pk %}" style="display:flex;justify-content:space-between;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;text-decoration:none;color:inherit"><b>{{ s.month|date:"F Y" }}</b><span>&#8377; {{ s.net }}</span></a>{% empty %}<div class="note">No payslip yet. It appears here after the salary is paid.</div>{% endfor %}
+</div>{% endblock %}

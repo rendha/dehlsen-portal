@@ -140,6 +140,11 @@ class PanelOption(models.Model):
         default=True,
     )
 
+    # A panel typed in on one quotation ("Other"): kept inactive so it never shows in the lists.
+    is_custom = models.BooleanField(
+        default=False,
+    )
+
     created_at = models.DateTimeField(
         auto_now_add=True,
     )

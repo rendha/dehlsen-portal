@@ -1,0 +1,19 @@
+{% extends "portal/base.html" %}
+{% block title %}Payslip {{ name }} {{ s.month|date:"F Y" }}{% endblock %}
+{% block head %}<style>
+.sl{max-width:720px;margin:0 auto;background:#fff;border:1px solid #D5E0F0;border-radius:14px;padding:22px}.sl h1{font-size:20px;margin:0;color:#3B73B9}.sl table{width:100%;border-collapse:collapse;margin-top:12px}.sl td,.sl th{padding:7px 4px;border-bottom:1px solid #E3EAF5;font-size:14px;text-align:left}.sl td.r,.sl th.r{text-align:right}.sl .n td{font-weight:700;background:#EAF1FA;font-size:16px}
+.sl .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:3px solid #3B73B9;padding-bottom:8px}.np{margin:10px auto;max-width:720px;text-align:right}
+@media print{.np,.top,.nav,.fab,.bot{display:none!important}.sl{border:0}body{background:#fff}}
+</style>{% endblock %}
+{% block body %}<div class="app">
+<div class="np"><button onclick="window.print()" style="border:1px solid #3B73B9;background:#3B73B9;color:#fff;border-radius:10px;padding:6px 14px;font:inherit;cursor:pointer">Print / save as PDF</button></div>
+<div class="sl"><div class="h"><div><h1>Dehlsen Energy</h1><div style="font-size:13px;color:#6b7a90">Payslip for {{ s.month|date:"F Y" }}</div></div><div style="text-align:right"><b>{{ name }}</b><div style="font-size:13px;color:#6b7a90">{{ s.days_in_month }} days &middot; loss of pay {{ s.lop_days }}</div></div></div>
+<table><tr><th>Earnings</th><th class="r">Amount</th></tr>
+<tr><td>Basic</td><td class="r">{{ s.basic }}</td></tr><tr><td>Allowances</td><td class="r">{{ s.allowances }}</td></tr>{% if s.bonus %}<tr><td>Bonus</td><td class="r">{{ s.bonus }}</td></tr>{% endif %}
+<tr><td><b>Gross pay</b></td><td class="r"><b>{{ s.gross }}</b></td></tr>
+<tr><th>Deductions</th><th class="r">Amount</th></tr>
+{% if s.pf_employee %}<tr><td>Provident fund (PF)</td><td class="r">{{ s.pf_employee }}</td></tr>{% endif %}{% if s.esi_employee %}<tr><td>ESI</td><td class="r">{{ s.esi_employee }}</td></tr>{% endif %}{% if s.professional_tax %}<tr><td>Professional tax</td><td class="r">{{ s.professional_tax }}</td></tr>{% endif %}{% if s.advance_deduction %}<tr><td>Advance taken back</td><td class="r">{{ s.advance_deduction }}</td></tr>{% endif %}{% if s.other_deduction %}<tr><td>Other deduction</td><td class="r">{{ s.other_deduction }}</td></tr>{% endif %}
+<tr><td><b>Total deductions</b></td><td class="r"><b>{{ deductions }}</b></td></tr>
+<tr class="n"><td>Net pay</td><td class="r">&#8377; {{ s.net }}</td></tr></table>
+{% if s.note %}<p style="font-size:13px;color:#6b7a90;margin:10px 0 0">Note: {{ s.note }}</p>{% endif %}
+<p style="font-size:12px;color:#6b7a90;margin:12px 0 0">{% if s.paid %}Paid on {{ s.paid_on|date:"j F Y" }}.{% else %}Not paid yet.{% endif %} This is a computer-made payslip.</p></div></div>{% endblock %}

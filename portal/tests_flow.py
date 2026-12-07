@@ -241,3 +241,67 @@ class AttendanceTests(TestCase):
         self.client.post("/attendance/leave/%d/approve/" % lv.pk)
         lv.refresh_from_db()
         self.assertEqual(lv.status, "approved")
+
+
+class PayrollTests(TestCase):
+    def test_17_salary_maths_pf_esi_lop(self):
+        from decimal import Decimal as D
+        from . import payroll
+        from .models import PayrollSettings, SalaryProfile
+        u = User.objects.create_user("worker", password="x")
+        p = SalaryProfile.objects.create(user=u, basic=D("12000"), allowances=D("3000"), pf_applicable=True, esi_applicable=True, professional_tax=D("100"))
+        r = PayrollSettings.get()
+        f = payroll.work_out(p, r, datetime.date(2026, 11, 1), D("0"))               # 30 days, nothing lost
+        self.assertEqual(f["gross"], D("15000.00"))
+        self.assertEqual(f["pf_employee"], D("1440.00"))                              # 12% of 12,000
+        self.assertEqual(f["pf_employer"], D("1440.00"))
+        self.assertEqual(f["esi_employee"], D("113"))                                 # 0.75% of 15,000 = 112.5, rounded up
+        self.assertEqual(f["net"], D("15000.00") - D("1440") - D("113") - D("100"))
+        h = payroll.work_out(p, r, datetime.date(2026, 11, 1), D("3"))               # 3 days lost of 30 = 10% less
+        self.assertEqual(h["basic"], D("10800.00"))
+        self.assertEqual(h["gross"], D("13500.00"))
+        big = SalaryProfile(user=u, basic=D("30000"), allowances=D("0"), pf_applicable=True, esi_applicable=True)
+        g = payroll.work_out(big, r, datetime.date(2026, 11, 1), D("0"))
+        self.assertEqual(g["pf_employee"], D("1800.00"))                              # PF only on the first 15,000
+        self.assertEqual(g["esi_employee"], D("0"))                                   # gross above the ESI limit
+
+    def test_18_only_the_allowed_see_payroll_and_paid_recovers_advance(self):
+        from decimal import Decimal as D
+        from .models import Advance, Payslip, SalaryProfile
+        robin = User.objects.create_user("robin", password="x")
+        boss = User.objects.create_user("imran", password="x", first_name="Imran")
+        SalaryProfile.objects.create(user=robin, basic=D("10000"), allowances=D("0"))
+        Advance.objects.create(user=robin, amount=D("3000"), monthly_deduction=D("1000"))
+        self.client.force_login(robin)
+        self.assertEqual(self.client.get("/payroll/").status_code, 302)                # sent away
+        self.assertEqual(self.client.get("/payroll/sheet.csv").status_code, 403)
+        self.client.force_login(boss)
+        self.assertEqual(self.client.get("/payroll/?month=2026-11").status_code, 200)
+        self.client.post("/payroll/calculate/", {"month": "2026-11"})
+        s = Payslip.objects.get(user=robin, month=datetime.date(2026, 11, 1))
+        self.assertEqual(s.advance_deduction, D("1000.00"))
+        self.client.post("/payroll/slip/%d/paid/" % s.pk)
+        s.refresh_from_db()
+        self.assertTrue(s.paid)
+        self.assertEqual(Advance.objects.get(user=robin).recovered, D("1000.00"))
+        self.client.force_login(robin)
+        self.assertEqual(self.client.get("/payslip/%d/" % s.pk).status_code, 200)      # his own, paid
+
+
+class OtherPanelTests(TestCase):
+    def test_19_other_panel_is_saved_as_a_hidden_panel_with_its_own_rate(self):
+        from decimal import Decimal as D
+        from quotations.models import PanelOption
+        from quotations.views import _custom_panel
+        post = {"other_panel_company": "Waaree", "other_panel_type": "TOPCon", "other_panel_wattage": "540", "other_panel_rate": "24"}
+        p, problem = _custom_panel(post, "other_panel", "dcr", None)
+        self.assertEqual(problem, "")
+        self.assertTrue(p.is_custom and not p.is_active)
+        self.assertEqual((p.company, p.wattage, p.rate_per_watt, p.dcr_status), ("Waaree", D("540"), D("24"), "dcr"))
+        post["other_panel_rate"] = "26"                                   # editing the same quotation updates the same row
+        q, _ = _custom_panel(post, "other_panel", "dcr", p)
+        self.assertEqual(q.pk, p.pk)
+        self.assertEqual(PanelOption.objects.filter(is_custom=True).count(), 1)
+        bad, problem = _custom_panel({"other_panel_company": "", "other_panel_wattage": "0", "other_panel_rate": "0"}, "other_panel", "dcr", None)
+        self.assertIsNone(bad)
+        self.assertIn("fill in", problem)

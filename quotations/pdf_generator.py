@@ -37,7 +37,8 @@ ASSETS_URI = ASSETS_DIR.as_uri() + "/"
 # depends on system size, replace this constant with a lookup inside subsidy_text().
 SUBSIDY_DCR = Decimal("78000")
 SUBSIDY_NOT_APPLICABLE = "Not Applicable"
-REFUND_NOTE = "(80% of KSEB Reg fee excluding GST is refundable)"   # shown for DCR only
+BATTERY_WARRANTY_DEFAULT = "10"      # years printed for a hybrid battery whose name has no "N YEARS"
+REFUND_NOTE = "(80% of KSEB Reg fee excluding GST is refundable)"   # shown on every quotation
 
 # {fee} is replaced by quotation.kseb_fee.  If your kseb_fee is BEFORE gst, use
 # "\u20b9{fee} +18%GST /- (INCLUDED)"
@@ -476,9 +477,8 @@ def _battery_row(q):
         spec += " %s kWh" % kwh.group(1)
     if cycles:
         spec += ", %s cycles" % cycles.group(1)
-    years = _warranty_years(name)
-    if years:
-        spec += "\nWarranty: %s Years" % years
+    years = _warranty_years(name) or BATTERY_WARRANTY_DEFAULT      # years in the battery's name win; otherwise the default
+    spec += "\nWarranty: %s Years" % years
     return {"sr": "", "skip_sr": True, "particular": L.text_html("Battery"), "spec": L.spec_html(spec, blue_labels=True, bold_first_label=False),
             "qty": L.fmt_num(comp.get("quantity") or 1), "make": (comp.get("make") or "").strip() or "POLYCAB"}
 
@@ -660,7 +660,7 @@ def generate_quotation_pdf(quotation):
         _part("summary.html", dict(
             base,
             summary_rows=_summary_rows(q),
-            refund_note=REFUND_NOTE if (_is_dcr(q) or _is_both(q)) else "",
+            refund_note=REFUND_NOTE,
             payment_terms=PAYMENT_TERMS,
             payment_note=PAYMENT_NOTE,
             bank_lines=L.positioned(

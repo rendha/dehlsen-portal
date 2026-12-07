@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.urls import path
 
-from . import attendance, campaigns, crew, customers, gallery, loans, meetings, project_work, views, project_dashboard, leadlink, tracking, lead_report, viewmode, ai_views
+from . import attendance, campaigns, payroll, crew, customers, gallery, loans, meetings, project_work, views, project_dashboard, leadlink, tracking, lead_report, viewmode, ai_views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -32,6 +32,17 @@ urlpatterns = [
     path("attendance/leave/<int:pk>/<str:action>/", attendance.leave_decide, name="attendance_leave_decide"),
     path("attendance/fix/", attendance.fix, name="attendance_fix"),
     path("attendance/sheet.csv", attendance.sheet_csv, name="attendance_csv"),
+    path("payroll/", payroll.payroll, name="payroll"),
+    path("payroll/calculate/", payroll.calculate, name="payroll_calculate"),
+    path("payroll/slip/<int:pk>/edit/", payroll.slip_edit, name="payroll_slip_edit"),
+    path("payroll/slip/<int:pk>/paid/", payroll.slip_paid, name="payroll_slip_paid"),
+    path("payroll/salary/", payroll.salary, name="payroll_salary"),
+    path("payroll/salary/<int:uid>/", payroll.salary_save, name="payroll_salary_save"),
+    path("payroll/rates/", payroll.rates_save, name="payroll_rates"),
+    path("payroll/advance/", payroll.advance_add, name="payroll_advance"),
+    path("payroll/sheet.csv", payroll.sheet_csv, name="payroll_csv"),
+    path("payslip/<int:pk>/", payroll.slip, name="payslip"),
+    path("payslips/", payroll.my_slips, name="my_payslips"),
     path("leads/", views.leads, name="leads"),
     path("leads/add/", views.lead_new, name="lead_new"),
     path("leads/report/", lead_report.report, name="lead_report"),

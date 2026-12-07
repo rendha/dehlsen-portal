@@ -1,0 +1,25 @@
+{% extends "portal/base.html" %}
+{% block title %}Salary &amp; rates · Dehlsen Energy{% endblock %}
+{% block head %}<style>
+.pr{max-width:1000px;margin:0 auto}.pc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}.pc h2{font-size:16px;margin:0 0 8px}
+.ef{display:flex;gap:8px;flex-wrap:wrap;align-items:end;padding:8px 0;border-bottom:1px solid var(--line)}.ef label{font-size:12px;color:var(--mut);display:block}.ef input[type=text],.ef input[type=date],.ef select{width:105px;margin:0}.ef .nm{min-width:130px;font-weight:600}
+.pb{border:1px solid #3B73B9;background:#fff;color:#3B73B9;border-radius:10px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block}.pb.f{background:#3B73B9;color:#fff}
+.rw{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+</style>{% endblock %}
+{% block body %}<div class="app pr">
+<div class="top"><div><h1>Salary &amp; rates</h1><small>Who is paid what</small></div><a class="pill" href="{% url 'payroll' %}">&lsaquo; Payroll</a></div>
+{% for x in messages %}<div class="note {% if x.tags == 'error' %}bad{% endif %}">{{ x }}</div>{% endfor %}
+<div class="pc"><h2>Monthly salary</h2><p style="margin:0 0 6px;font-size:13px;color:var(--mut)">Basic and allowances are the full month figures. Tick PF / ESI only for the people it applies to. Untick Paid to leave someone out of payroll.</p>
+{% for r in rows %}<form method="post" action="{% url 'payroll_salary_save' r.u.pk %}" class="ef">{% csrf_token %}<div class="nm">{{ r.name }}</div>
+<div><label>Basic</label><input type="text" name="basic" value="{{ r.p.basic|default:'' }}" inputmode="decimal"></div><div><label>Allowances</label><input type="text" name="allowances" value="{{ r.p.allowances|default:'' }}" inputmode="decimal"></div><div><label>Prof. tax / month</label><input type="text" name="professional_tax" value="{{ r.p.professional_tax|default:'' }}" inputmode="decimal"></div><div><label>Joined</label><input type="date" name="joined_on" value="{{ r.p.joined_on|date:'Y-m-d' }}"></div>
+<label><input type="checkbox" name="pf" value="1" {% if r.p.pf_applicable %}checked{% endif %}> PF</label><label><input type="checkbox" name="esi" value="1" {% if r.p.esi_applicable %}checked{% endif %}> ESI</label><label><input type="checkbox" name="active" value="1" {% if not r.p or r.p.active %}checked{% endif %}> Paid</label><button class="pb f">Save</button></form>{% endfor %}</div>
+
+<div class="pc"><h2>Advances</h2>
+<form method="post" action="{% url 'payroll_advance' %}" class="ef">{% csrf_token %}<div><label>Person</label><select name="user" required><option value="">Choose...</option>{% for r in rows %}<option value="{{ r.u.pk }}">{{ r.name }}</option>{% endfor %}</select></div><div><label>Amount</label><input type="text" name="amount" inputmode="decimal" required></div><div><label>Taken back each month</label><input type="text" name="monthly_deduction" inputmode="decimal"></div><div style="flex:1;min-width:120px"><label>Note</label><input type="text" name="note" maxlength="200" style="width:100%"></div><button class="pb f">Add advance</button></form>
+{% for a in advances %}<div class="rw"><span>{{ a.user.get_full_name|default:a.user.get_username }} &middot; {{ a.date|date:"j M Y" }}{% if a.note %} &middot; {{ a.note }}{% endif %}</span><span>{{ a.amount }} &middot; back {{ a.recovered }} &middot; <b>balance {{ a.balance }}</b></span></div>{% empty %}<p style="margin:8px 0 0;color:var(--mut);font-size:14px">No advances.</p>{% endfor %}</div>
+
+<div class="pc"><h2>PF and ESI rates</h2><p style="margin:0 0 6px;font-size:13px;color:var(--mut)">Please ask the accountant to confirm these before the first salary run.</p>
+<form method="post" action="{% url 'payroll_rates' %}" class="ef" style="border:0">{% csrf_token %}
+<div><label>PF employee %</label><input type="text" name="pf_employee_pct" value="{{ rates.pf_employee_pct }}"></div><div><label>PF employer %</label><input type="text" name="pf_employer_pct" value="{{ rates.pf_employer_pct }}"></div><div><label>PF on basic up to</label><input type="text" name="pf_wage_ceiling" value="{{ rates.pf_wage_ceiling }}"></div>
+<div><label>ESI employee %</label><input type="text" name="esi_employee_pct" value="{{ rates.esi_employee_pct }}"></div><div><label>ESI employer %</label><input type="text" name="esi_employer_pct" value="{{ rates.esi_employer_pct }}"></div><div><label>ESI if gross up to</label><input type="text" name="esi_gross_limit" value="{{ rates.esi_gross_limit }}"></div><button class="pb f">Save rates</button></form></div>
+</div>{% endblock %}

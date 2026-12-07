@@ -241,7 +241,17 @@
                             {{ panel.company }} - {{ panel.panel_type }} - {{ panel.wattage|floatformat:"-2" }}W - {{ panel.get_dcr_status_display }}
                         </option>
                     {% endfor %}
+                    <option value="other" id="panel_other_opt" data-wattage="{{ custom_panel.wattage|default:'' }}" data-tech="{{ custom_panel.panel_type|default:'' }}" {% if custom_panel %}selected{% endif %}>Other (type it)</option>
                 </select>
+            </div>
+
+            <div id="other_panel-box" style="display:{% if custom_panel %}block{% else %}none{% endif %};grid-column:1/-1">
+              <div class="inverter-other" style="display:grid;margin-top:0">
+                <div class="field"><label for="other_panel_company">Panel company / make</label><input type="text" id="other_panel_company" name="other_panel_company" value="{{ custom_panel.company|default:'' }}" placeholder="e.g. Waaree"></div>
+                <div class="field"><label for="other_panel_type">Panel type <span class="hint">(optional)</span></label><input type="text" id="other_panel_type" name="other_panel_type" value="{{ custom_panel.panel_type|default:'' }}" placeholder="e.g. TOPCon"></div>
+                <div class="field"><label for="other_panel_wattage">Wattage of one panel (W)</label><input type="number" id="other_panel_wattage" name="other_panel_wattage" step="0.01" min="0" value="{{ custom_panel.wattage|floatformat:'-2'|default:'' }}" placeholder="e.g. 540"></div>
+                <div class="field"><label for="other_panel_rate">Rate per watt (&#8377;)</label><input type="number" id="other_panel_rate" name="other_panel_rate" step="0.01" min="0" value="{{ custom_panel.rate_per_watt|floatformat:'-2'|default:'' }}" placeholder="e.g. 24"></div>
+              </div>
             </div>
 
             {% if is_both %}
@@ -263,7 +273,17 @@
                             {{ panel.company }} - {{ panel.panel_type }} - {{ panel.wattage|floatformat:"-2" }}W - {{ panel.get_dcr_status_display }}
                         </option>
                     {% endfor %}
+                    <option value="other" id="panel2_other_opt" data-wattage="{{ custom_panel2.wattage|default:'' }}" {% if custom_panel2 %}selected{% endif %}>Other (type it)</option>
                 </select>
+            </div>
+
+            <div id="other_panel2-box" style="display:{% if custom_panel2 %}block{% else %}none{% endif %};grid-column:1/-1">
+              <div class="inverter-other" style="display:grid;margin-top:0">
+                <div class="field"><label for="other_panel2_company">Panel company / make</label><input type="text" id="other_panel2_company" name="other_panel2_company" value="{{ custom_panel2.company|default:'' }}" placeholder="e.g. Waaree"></div>
+                <div class="field"><label for="other_panel2_type">Panel type <span class="hint">(optional)</span></label><input type="text" id="other_panel2_type" name="other_panel2_type" value="{{ custom_panel2.panel_type|default:'' }}" placeholder="e.g. TOPCon"></div>
+                <div class="field"><label for="other_panel2_wattage">Wattage of one panel (W)</label><input type="number" id="other_panel2_wattage" name="other_panel2_wattage" step="0.01" min="0" value="{{ custom_panel2.wattage|floatformat:'-2'|default:'' }}" placeholder="e.g. 540"></div>
+                <div class="field"><label for="other_panel2_rate">Rate per watt (&#8377;)</label><input type="number" id="other_panel2_rate" name="other_panel2_rate" step="0.01" min="0" value="{{ custom_panel2.rate_per_watt|floatformat:'-2'|default:'' }}" placeholder="e.g. 24"></div>
+              </div>
             </div>
 
             <div class="field">
@@ -705,6 +725,17 @@
 <script>
 
 /* INVERTER */
+
+/* "Other" panel: the typed fields show only when "Other (type it)" is chosen; its wattage feeds the panel count and the structure watts */
+function toggleOtherPanel() {
+    [["panel_option", "other_panel", "panel_other_opt"], ["panel2_option", "other_panel2", "panel2_other_opt"]].forEach(function (g) {
+        const sel = document.getElementById(g[0]), box = document.getElementById(g[1] + "-box"), opt = document.getElementById(g[2]), w = document.getElementById(g[1] + "_wattage");
+        if (!sel || !box) { return; }
+        const on = sel.value === "other";
+        box.style.display = on ? "block" : "none";
+        if (opt && w) { opt.dataset.wattage = w.value || ""; }
+    });
+}
 function toggleOtherInverter() {
     const type = document.getElementById("inverter_type");
     const other = document.getElementById("other-inverter");
@@ -825,6 +856,9 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     const manualPanelsBox = document.getElementById("panel_quantity_manual");
     if (manualPanelsBox) { manualPanelsBox.addEventListener("input", function () { calculatePanelQuantity(); }); }
+    ["panel_option", "panel2_option"].forEach(function (id) { const e = document.getElementById(id); if (e) { e.addEventListener("change", function () { toggleOtherPanel(); calculatePanelQuantity(); }); } });
+    ["other_panel_wattage", "other_panel2_wattage"].forEach(function (id) { const e = document.getElementById(id); if (e) { e.addEventListener("input", function () { toggleOtherPanel(); calculatePanelQuantity(); updateStructureWatts(); }); } });
+    toggleOtherPanel();
     toggleOtherInverter();
     toggleCustomHeight();
 });

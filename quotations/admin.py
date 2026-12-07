@@ -146,9 +146,11 @@ class PanelOptionAdmin(admin.ModelAdmin):
         "rate_per_watt",
         "tax_percent",
         "is_active",
+        "is_custom",
     )
 
     list_filter = (
+        "is_custom",
         "company",
         "dcr_status",
         "panel_type",

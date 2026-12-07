@@ -6,7 +6,7 @@ def portal(request):
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
         return {"task_badge": 0, "meeting_badge": 0, "finance_access": False}
-    out = {"task_badge": 0, "meeting_badge": 0, "finance_access": False, "attendance_badge": 0}
+    out = {"task_badge": 0, "meeting_badge": 0, "finance_access": False, "attendance_badge": 0, "payroll_access": False}
     try:
         from .models import Task
         out["task_badge"] = Task.objects.filter(assigned_to=user, done=False).count()
@@ -24,6 +24,11 @@ def portal(request):
             out["attendance_badge"] = LeaveRequest.objects.filter(status="pending").count()      # leave requests waiting for a decision
         elif not Attendance.objects.filter(user=user, date=timezone.localdate(), check_in__isnull=False).exists():
             out["attendance_badge"] = "!"
+    except Exception:
+        pass
+    try:
+        from .payroll import payroll_access
+        out["payroll_access"] = payroll_access(user)
     except Exception:
         pass
     try:

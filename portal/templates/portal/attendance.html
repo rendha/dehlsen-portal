@@ -13,7 +13,7 @@
 .fm{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.fm label{font-size:12px;color:var(--mut);display:block}.fm input,.fm select{margin:0}
 </style>{% endblock %}
 {% block body %}<div class="app at">
-<div class="top"><div><h1>Attendance</h1><small>Office time {{ start|time:"g:i A" }} to 5:30 PM</small></div><a class="pill" href="{% url 'home' %}">&lsaquo; Home</a></div>
+<div class="top"><div><h1>Attendance</h1><small>Office time {{ start|time:"g:i A" }} to 5:30 PM</small></div><span><a class="pill" href="{% url 'my_payslips' %}">My payslips</a> <a class="pill" href="{% url 'home' %}">&lsaquo; Home</a></span></div>
 {% for x in messages %}<div class="note {% if x.tags == 'error' %}bad{% endif %}">{{ x }}</div>{% endfor %}
 {% if admin %}<div class="tabs"><a class="{% if view == 'me' %}on{% endif %}" href="?">My attendance</a><a class="{% if view == 'admin' %}on{% endif %}" href="?v=admin">Everyone{% if pending %} &middot; {{ pending|length }} leave waiting{% endif %}</a></div>{% endif %}
 

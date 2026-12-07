@@ -557,6 +557,22 @@ def hybrid_inverter_kws(system_size):
     return [c for c in capacities if (c >= size and c <= max(size * 2, 10)) or (size >= 10 and c == 8)]
 
 
+def _custom_panel(post, prefix, dcr_status, existing):
+    """The panel typed in under 'Other' (company, type, wattage of one panel, rate per watt).  Kept as an inactive PanelOption of its own
+    so that the price and the PDF work exactly as for a listed panel.  Returns (panel, error text)."""
+    company = clean_text(post.get(prefix + "_company"))
+    wattage = decimal_or_zero(post.get(prefix + "_wattage"))
+    rate = decimal_or_zero(post.get(prefix + "_rate"))
+    if not company or wattage <= 0 or rate <= 0:
+        return None, "Other panel: please fill in the company, the wattage of one panel and the rate per watt."
+    obj = existing if (existing is not None and getattr(existing, "is_custom", False)) else PanelOption(is_custom=True)
+    obj.company, obj.panel_type = company[:100], clean_text(post.get(prefix + "_type"))[:100]
+    obj.wattage, obj.rate_per_watt = wattage, rate
+    obj.dcr_status, obj.is_active, obj.is_custom = dcr_status, False, True
+    obj.save()
+    return obj, ""
+
+
 def _missing_fields(request, quotation):
     """The names of the quotation-page fields that were left empty (or a length of 0).  Quotation For is required; phone, email and address stay optional, as on the first page."""
     post = request.POST
@@ -579,6 +595,14 @@ def _missing_fields(request, quotation):
             missing.append("Non-DCR panel")
         if zero("panel2_quantity"):
             missing.append("Number of Non-DCR panels")
+    for prefix, field, label in (("other_panel", "panel_option", "Other panel"), ("other_panel2", "panel2_option", "Other Non-DCR panel")):
+        if clean_text(post.get(field)) == "other":
+            if empty(prefix + "_company"):
+                missing.append(label + " company")
+            if zero(prefix + "_wattage"):
+                missing.append(label + " wattage")
+            if zero(prefix + "_rate"):
+                missing.append(label + " rate per watt")
     for name, label in (("panel_option", "Panel"), ("inverter_kw", "Inverter capacity"), ("inverter_type", "Inverter"), ("dc_cable", "DC cable"), ("ac_wire", "AC wire")):
         if empty(name):
             missing.append(label)
@@ -660,11 +684,15 @@ def quotation_detail(request, quotation_id):
         panel_option_id = clean_text(request.POST.get("panel_option"))
 
         if panel_option_id:
-            panel_option = get_object_or_404(PanelOption, id=panel_option_id, is_active=True)
-
             expected_status = "dcr" if is_both else quotation.panel_dcr_status
-            if normalized_text(panel_option.dcr_status) != normalized_text(expected_status):
-                return HttpResponseBadRequest("Invalid panel DCR selection.")
+            if panel_option_id == "other":
+                panel_option, problem = _custom_panel(request.POST, "other_panel", expected_status, quotation.panel_option)
+                if problem:
+                    return HttpResponseBadRequest(problem)
+            else:
+                panel_option = get_object_or_404(PanelOption, id=panel_option_id, is_active=True)
+                if normalized_text(panel_option.dcr_status) != normalized_text(expected_status):
+                    return HttpResponseBadRequest("Invalid panel DCR selection.")
 
             quotation.panel_option = panel_option
             quotation.panel_quantity = calculate_panel_quantity(quotation.system_size, panel_option.wattage)
@@ -682,7 +710,12 @@ def quotation_detail(request, quotation_id):
         # ---- "both": the second panel (NON-DCR) and its number ----
         if is_both:
             panel2_id = clean_text(request.POST.get("panel2_option"))
-            panel2 = get_object_or_404(PanelOption, id=panel2_id, is_active=True) if panel2_id else None
+            if panel2_id == "other":
+                panel2, problem = _custom_panel(request.POST, "other_panel2", "non_dcr", quotation.panel2_option)
+                if problem:
+                    return HttpResponseBadRequest(problem)
+            else:
+                panel2 = get_object_or_404(PanelOption, id=panel2_id, is_active=True) if panel2_id else None
             if panel2 is not None and normalized_text(panel2.dcr_status) != normalized_text("non_dcr"):
                 return HttpResponseBadRequest("The second panel must be a Non-DCR panel.")
             panel2_quantity, problem = parse_manual_panels(request.POST.get("panel2_quantity"))
@@ -847,6 +880,8 @@ def quotation_detail(request, quotation_id):
             "site_details": _site_details_for(quotation),
             "panel_options": panel_options,
             "panel2_options": panel2_options,
+            "custom_panel": quotation.panel_option if (quotation.panel_option and quotation.panel_option.is_custom) else None,
+            "custom_panel2": quotation.panel2_option if (is_both and quotation.panel2_option and quotation.panel2_option.is_custom) else None,
             "is_both": is_both,
             "summary": summary,
             "structure_kind": structure_kind(quotation.structure_type),
