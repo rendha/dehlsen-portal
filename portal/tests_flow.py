@@ -200,3 +200,44 @@ class CompanyBotTests(TestCase):
                 r = self.client.post("/ai/chat/", data='{"messages":[{"role":"user","content":"how are we doing"}]}', content_type="application/json")
             self.assertEqual(r.status_code, 200)
             self.assertEqual("Company data (money, projects, trends)" in got["user"], expect, name)
+
+
+class AttendanceTests(TestCase):
+    def test_15_check_in_out_late_and_leave(self):
+        from . import attendance
+        from .models import Attendance, LeaveRequest
+        u = User.objects.create_user("robin", password="x", first_name="Robin")
+        self.client.force_login(u)
+        self.assertEqual(self.client.post("/attendance/check/").status_code, 302)
+        a = Attendance.objects.get(user=u, date=timezone.localdate())
+        self.assertIsNotNone(a.check_in)
+        self.assertIsNone(a.check_out)
+        self.client.post("/attendance/check/")
+        a.refresh_from_db()
+        self.assertIsNotNone(a.check_out)
+        a.check_in = timezone.make_aware(datetime.datetime.combine(timezone.localdate(), datetime.time(9, 45)))
+        self.assertTrue(attendance.is_late(a))
+        a.check_in = timezone.make_aware(datetime.datetime.combine(timezone.localdate(), datetime.time(9, 30)))
+        self.assertFalse(attendance.is_late(a))
+        self.client.post("/attendance/leave/", {"start": "2026-12-10", "end": "2026-12-11", "reason": "function"})
+        lv = LeaveRequest.objects.get(user=u)
+        self.assertEqual(lv.status, "pending")
+        self.client.post("/attendance/leave/%d/approve/" % lv.pk)      # Robin is not a director: refused
+        lv.refresh_from_db()
+        self.assertEqual(lv.status, "pending")
+        self.assertEqual(self.client.get("/attendance/").status_code, 200)
+
+    def test_16_only_the_allowed_people_decide_leave_and_see_everyone(self):
+        from .models import LeaveRequest
+        robin = User.objects.create_user("robin", password="x")
+        boss = User.objects.create_user("imran", password="x", first_name="Imran")
+        anu = User.objects.create_user("anu", password="x", first_name="Anupama")
+        lv = LeaveRequest.objects.create(user=robin, start=datetime.date(2026, 12, 10), end=datetime.date(2026, 12, 10))
+        for who, ok in ((robin, False), (boss, True), (anu, True)):
+            self.client.force_login(who)
+            self.assertEqual(self.client.get("/attendance/?v=admin").status_code, 200)
+            self.assertEqual(self.client.get("/attendance/sheet.csv").status_code, 200 if ok else 403, who.username)
+        self.client.force_login(boss)
+        self.client.post("/attendance/leave/%d/approve/" % lv.pk)
+        lv.refresh_from_db()
+        self.assertEqual(lv.status, "approved")

@@ -134,8 +134,9 @@ def meeting(request, pk):
     if m.follow_up_of_id:
         pending = list(m.follow_up_of.actions.filter(status__in=("open", "progress")).select_related("owner_user"))
     editor = m.can_edit(request.user)
+    atts = list(m.attendees.select_related("user"))
     wa = whatsapp_text(m, actions)
-    ctx = {"m": m, "points": points, "loose": loose, "attendees": list(m.attendees.select_related("user")), "pending": pending, "editor": editor,
+    ctx = {"m": m, "points": points, "loose": loose, "attendees": atts, "me_present": any(a.user_id == request.user.id and a.present for a in atts), "pending": pending, "editor": editor,
            "s": _stats(actions), "today": timezone.localdate(), "wa": wa, "wa_url": "https://wa.me/?text=" + quote(wa),
            "me_id": request.user.id,
            "pdf_name": _pdf_name(m), "STATUS": MeetingAction.STATUS}
@@ -163,6 +164,14 @@ def _owner(P, m):
 def meeting_do(request, pk):
     m = get_object_or_404(Meeting, pk=pk)
     back = redirect("meeting", pk=m.pk)
+    if request.POST.get("op") == "attend_me":                     # anyone can mark himself present, even when he is not the one conducting the meeting
+        a = m.attendees.filter(user=request.user).first()
+        if a is None:
+            a = MeetingAttendee(meeting=m, user=request.user)
+        a.present = request.POST.get("present") != "0"
+        a.save()
+        messages.success(request, "You are marked present." if a.present else "Your attendance is removed.")
+        return back
     if not m.can_edit(request.user):
         messages.error(request, "Only the person conducting this meeting can change its minutes.")
         return back

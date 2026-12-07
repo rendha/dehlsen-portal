@@ -856,3 +856,36 @@ class Campaign(models.Model):
     @property
     def channel_label(self):
         return dict(self.CHANNELS).get(self.channel, "Other")
+
+
+class Attendance(models.Model):
+    """One person's day: when he checked in and out.  Late = checked in after the office start (9:30)."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="attendance_days")
+    date = models.DateField(db_index=True)
+    check_in = models.DateTimeField(null=True, blank=True)
+    check_out = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=200, blank=True)
+    edited_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        unique_together = [("user", "date")]
+        ordering = ["-date"]
+
+    def __str__(self):
+        return "%s %s" % (self.user, self.date)
+
+
+class LeaveRequest(models.Model):
+    PENDING, APPROVED, REJECTED = "pending", "approved", "rejected"
+    STATUS = [(PENDING, "Waiting"), (APPROVED, "Approved"), (REJECTED, "Rejected")]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="leave_requests")
+    start = models.DateField()
+    end = models.DateField()
+    reason = models.CharField(max_length=200, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS, default=PENDING)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_on = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-start", "-id"]

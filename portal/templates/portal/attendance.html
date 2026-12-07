@@ -1,0 +1,52 @@
+{% extends "portal/base.html" %}
+{% block title %}Attendance · Dehlsen Energy{% endblock %}
+{% block head %}<style>
+.at{max-width:980px;margin:0 auto}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}.tabs a{border:1px solid #3B73B9;background:#fff;color:#3B73B9;padding:7px 14px;border-radius:20px;text-decoration:none;font-size:14px}.tabs a.on{background:#3B73B9;color:#fff}
+.ac{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}.ac h2{font-size:16px;margin:0 0 8px}
+.big{display:block;width:100%;max-width:340px;border:0;border-radius:14px;background:#3B73B9;color:#fff;font:600 18px inherit;padding:16px;cursor:pointer}.big.out{background:#2b4a75}.big:disabled{background:#9fb3cf}
+.st{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.st div{flex:1;min-width:84px;background:#EAF1FA;border-radius:12px;padding:10px;text-align:center}.st b{display:block;font-size:20px}.st span{font-size:12px;color:var(--mut)}
+.rw{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.t{border-radius:6px;padding:2px 7px;font-weight:600;font-size:12px;white-space:nowrap}.t.present{background:#e3f5ea;color:#1f7a43}.t.late{background:#fff4d6;color:#8a6100}.t.leave{background:#EAF1FA;color:#3B73B9}.t.absent{background:#fdecea;color:#b3261e}.t.notyet{background:#fdecea;color:#b3261e}.t.off,.t.pending{background:#eef1f5;color:#6b7a90}.t.approved{background:#e3f5ea;color:#1f7a43}.t.rejected{background:#fdecea;color:#b3261e}
+.sw{overflow-x:auto}.sh{border-collapse:collapse;width:100%}.sh th,.sh td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center;font-size:12px}.sh th{background:#3B73B9;color:#fff}.sh th:first-child,.sh td:first-child{text-align:left;font-weight:600;position:sticky;left:0;background:#fff;min-width:110px}.sh th:first-child{background:#3B73B9}
+.sh .c{border-radius:5px;padding:1px 5px;font-weight:600}.c.present{background:#e3f5ea;color:#1f7a43}.c.late{background:#fff4d6;color:#8a6100}.c.leave{background:#EAF1FA;color:#3B73B9}.c.absent{background:#fdecea;color:#b3261e}
+.ab{border:1px solid #3B73B9;background:#fff;color:#3B73B9;border-radius:10px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}.ab.f{background:#3B73B9;color:#fff}
+.fm{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.fm label{font-size:12px;color:var(--mut);display:block}.fm input,.fm select{margin:0}
+</style>{% endblock %}
+{% block body %}<div class="app at">
+<div class="top"><div><h1>Attendance</h1><small>Office time {{ start|time:"g:i A" }} to 5:30 PM</small></div><a class="pill" href="{% url 'home' %}">&lsaquo; Home</a></div>
+{% for x in messages %}<div class="note {% if x.tags == 'error' %}bad{% endif %}">{{ x }}</div>{% endfor %}
+{% if admin %}<div class="tabs"><a class="{% if view == 'me' %}on{% endif %}" href="?">My attendance</a><a class="{% if view == 'admin' %}on{% endif %}" href="?v=admin">Everyone{% if pending %} &middot; {{ pending|length }} leave waiting{% endif %}</a></div>{% endif %}
+
+{% if view == 'me' %}
+<div class="ac"><h2>Today &middot; {{ today|date:"l, j F" }}</h2>
+<form method="post" action="{% url 'attendance_check' %}">{% csrf_token %}
+{% if not t or not t.check_in %}<button class="big">Check in</button>{% elif not t.check_out %}<button class="big out">Check out</button><p class="sub" style="margin:8px 0 0">Checked in at {{ t_in }}{% if t_late %} &middot; <span class="t late">Late</span>{% endif %}</p>{% else %}<button class="big" disabled>Done for today</button><p style="margin:8px 0 0;color:var(--mut);font-size:13px">In {{ t_in }} &rarr; out {{ t_out }}{% if t_late %} &middot; <span class="t late">Late</span>{% endif %}</p>{% endif %}</form>
+<div class="st"><div><b>{{ counts.present }}</b><span>Present</span></div><div><b>{{ counts.late }}</b><span>Late</span></div><div><b>{{ counts.leave }}</b><span>Leave</span></div><div><b>{{ counts.absent }}</b><span>Absent</span></div></div>
+<small style="color:var(--mut)">{{ month|date:"F Y" }} &middot; <a href="?month={{ prev_month }}">&lsaquo; earlier</a> &middot; <a href="?month={{ next_month }}">later &rsaquo;</a></small></div>
+
+<div class="ac"><h2>Leave</h2>
+{% for l in my_leaves %}<div class="rw"><span>{{ l.start|date:"j M" }}{% if l.end != l.start %} &ndash; {{ l.end|date:"j M" }}{% endif %}{% if l.reason %} &middot; {{ l.reason }}{% endif %}</span><span><span class="t {{ l.status }}">{{ l.get_status_display }}</span>{% if l.status == 'pending' %} <form method="post" action="{% url 'attendance_leave_decide' l.pk 'cancel' %}" style="display:inline">{% csrf_token %}<button class="ab">Cancel</button></form>{% endif %}</span></div>{% empty %}<p class="sub" style="margin:0 0 8px;color:var(--mut)">No leave requests yet.</p>{% endfor %}
+<form method="post" action="{% url 'attendance_leave' %}" class="fm" style="margin-top:10px">{% csrf_token %}<div><label>From</label><input type="date" name="start" required></div><div><label>To</label><input type="date" name="end"></div><div style="flex:1;min-width:160px"><label>Reason</label><input name="reason" maxlength="200" placeholder="Reason" style="width:100%"></div><button class="ab f">Apply for leave</button></form></div>
+
+<div class="ac"><h2>My last days</h2>
+{% for h in history %}<div class="rw"><span>{{ h.date|date:"D j M" }}</span><span>{% if h.in %}{{ h.in }}{% if h.out %} &rarr; {{ h.out }}{% endif %} {% endif %}<span class="t {{ h.status }}">{% if h.status == 'present' %}Present{% elif h.status == 'late' %}Late{% elif h.status == 'leave' %}Leave{% else %}Absent{% endif %}</span></span></div>{% empty %}<p class="sub" style="margin:0;color:var(--mut)">Nothing yet this month.</p>{% endfor %}</div>
+
+{% else %}
+<div class="ac"><h2>Today &middot; {{ today|date:"j M" }}</h2>
+<div class="st"><div><b>{{ c.in }}</b><span>In</span></div><div><b>{{ c.late }}</b><span>Late</span></div><div><b>{{ c.leave }}</b><span>On leave</span></div><div><b>{{ c.notyet }}</b><span>Not in yet</span></div></div>
+{% for r in rows %}<div class="rw"><span>{{ r.name }}</span><span>{% if r.in %}{{ r.in }}{% if r.out %} &rarr; {{ r.out }}{% endif %} {% endif %}<span class="t {{ r.status }}">{% if r.status == 'present' %}In{% elif r.status == 'late' %}Late{% elif r.status == 'leave' %}Leave{% elif r.status == 'off' %}Off{% else %}Not in yet{% endif %}</span></span></div>{% endfor %}</div>
+
+<div class="ac"><h2>Leave requests</h2>
+{% for l in pending %}<div class="rw"><span><b>{{ l.user.get_full_name|default:l.user.get_username }}</b> &middot; {{ l.start|date:"j M" }}{% if l.end != l.start %} &ndash; {{ l.end|date:"j M" }}{% endif %}{% if l.reason %} &middot; {{ l.reason }}{% endif %}</span><span><form method="post" action="{% url 'attendance_leave_decide' l.pk 'approve' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="next" value="/attendance/?v=admin"><button class="ab f">Approve</button></form> <form method="post" action="{% url 'attendance_leave_decide' l.pk 'reject' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="next" value="/attendance/?v=admin"><button class="ab">Reject</button></form></span></div>{% empty %}<p style="margin:0;color:var(--mut);font-size:14px">No leave waiting.</p>{% endfor %}</div>
+
+<div class="ac"><h2>Fix a missed check-in or check-out</h2>
+<form method="post" action="{% url 'attendance_fix' %}" class="fm">{% csrf_token %}<div><label>Person</label><select name="user" required><option value="">Choose...</option>{% for p in people %}<option value="{{ p.pk }}">{{ p.get_full_name|default:p.get_username }}</option>{% endfor %}</select></div><div><label>Date</label><input type="date" name="date" value="{{ today|date:'Y-m-d' }}" required></div><div><label>In</label><input type="time" name="check_in"></div><div><label>Out</label><input type="time" name="check_out"></div><div style="flex:1;min-width:140px"><label>Note</label><input name="note" maxlength="200" placeholder="Why" style="width:100%"></div><button class="ab f">Save</button></form>
+<small style="color:var(--mut)">Leave a time empty to keep the old one. Your name is saved with the change.</small></div>
+
+<div class="ac"><h2>{{ month|date:"F Y" }} sheet</h2>
+<p style="margin:0 0 8px;font-size:13px;color:var(--mut)"><a href="?v=admin&month={{ prev_month }}">&lsaquo; earlier</a> &middot; <a href="?v=admin&month={{ next_month }}">later &rsaquo;</a> &middot; <a href="{% url 'attendance_csv' %}?month={{ month_key }}">Download (opens in Excel)</a></p>
+<p style="margin:0 0 8px;font-size:12px"><span class="c present">P</span> present &nbsp; <span class="c late">Late</span> checked in after 9:30 &nbsp; <span class="c leave">L</span> approved leave &nbsp; <span class="c absent">A</span> absent &nbsp; blank = Sunday / day to come</p>
+<div class="sw"><table class="sh"><thead><tr><th>Name</th>{% for d in days %}<th>{{ d.day }}</th>{% endfor %}<th>P</th><th>Late</th><th>L</th><th>A</th></tr></thead><tbody>
+{% for s in sheet %}<tr><td>{{ s.name }}</td>{% for c in s.cells %}<td>{% if c == 'present' %}<span class="c present">P</span>{% elif c == 'late' %}<span class="c late">Late</span>{% elif c == 'leave' %}<span class="c leave">L</span>{% elif c == 'absent' %}<span class="c absent">A</span>{% endif %}</td>{% endfor %}<td>{{ s.tot.present }}</td><td>{{ s.tot.late }}</td><td>{{ s.tot.leave }}</td><td>{{ s.tot.absent }}</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+</div>{% endblock %}

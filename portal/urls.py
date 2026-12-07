@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.urls import path
 
-from . import campaigns, crew, customers, gallery, loans, meetings, project_work, views, project_dashboard, leadlink, tracking, lead_report, viewmode, ai_views
+from . import attendance, campaigns, crew, customers, gallery, loans, meetings, project_work, views, project_dashboard, leadlink, tracking, lead_report, viewmode, ai_views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -26,6 +26,12 @@ urlpatterns = [
     path("customers/payment/<int:pk>/reject/", customers.reject, name="cust_reject"),
     path("collections/<int:pk>/pay/", views.collection_pay, name="collection_pay"),
     path("collections/payment/<int:pk>/delete/", views.collection_pay_delete, name="collection_pay_delete"),
+    path("attendance/", attendance.attendance, name="attendance"),
+    path("attendance/check/", attendance.check, name="attendance_check"),
+    path("attendance/leave/", attendance.leave_apply, name="attendance_leave"),
+    path("attendance/leave/<int:pk>/<str:action>/", attendance.leave_decide, name="attendance_leave_decide"),
+    path("attendance/fix/", attendance.fix, name="attendance_fix"),
+    path("attendance/sheet.csv", attendance.sheet_csv, name="attendance_csv"),
     path("leads/", views.leads, name="leads"),
     path("leads/add/", views.lead_new, name="lead_new"),
     path("leads/report/", lead_report.report, name="lead_report"),
