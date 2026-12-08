@@ -483,24 +483,33 @@ def progress(request):
     grid = tab == "live" and not ff and not st_pick and request.GET.get("view") != "board"     # opens as one row per customer, one pill per stage; the stage chips filter it
     grid_cols, grid_rows = [], []
     if grid:
-        items = [(k, l) for k, l, _w in WORK_ITEMS]
+        wl = {k: l for k, l, _w in WORK_ITEMS}
+        items = [("site_estimation", wl["site_estimation"]), ("design", wl["design"]), ("bos", "BOS"), ("inverter_done", "Inverter"), ("panel_done", "Panel"),
+                 ("structure", wl["structure"]), ("panel_mount", wl["panel_mount"]), ("electrical", wl["electrical"]), ("earthing", wl["earthing"]),
+                 ("meter_fix", wl["meter_fix"]), ("testing", wl["testing"])]       # the material steps (BOS, inverter, panel) can be ticked here too
         grid_cols = ["Booked"] + [l for _k, l in items] + ["Commissioned"]
         evs = {}
         for e in ProjectEvent.objects.filter(work_id__in=[r["w"].pk for r in shown]).order_by("created_at", "id"):
             evs.setdefault(e.work_id, []).append(e)
 
-        def _when(w, label):
-            hit = None
+        def _log_label(key, label):                 # the words progress_update writes in the history when this step is ticked
+            try:
+                nice = dict(ProjectWork.STAGES).get(key) or ProjectWork._meta.get_field(key).verbose_name
+            except Exception:
+                nice = label
+            return (str(nice)[:1].upper() + str(nice)[1:]).lower()
+
+        def _when(w, key, label):
+            hit, want = None, _log_label(key, label) + " ticked"
             for e in evs.get(w.pk, []):
-                t = (e.text or "").lower()
-                if t.startswith(label.lower()) and t.endswith("ticked") and "un-ticked" not in t:
+                if (e.text or "").lower() == want:
                     hit = e
             return timezone.localtime(hit.created_at).strftime("%d %b") if hit else ""
         for r in sorted(shown, key=lambda r: (timezone.localtime(r["w"].created_at).date() if r["w"].created_at else datetime.date.min, r["w"].booking_date or r["w"].commission_date or datetime.date.min, r["w"].pk), reverse=True):      # the newest project (when it came in) first; ticking a stage never moves a row
             w = r["w"]
             cells = [{"label": "Booked", "done": bool(w.booking_date or w.project_id), "date": w.booking_date.strftime("%d %b") if w.booking_date else ""}]
             for k, l in items:
-                cells.append({"key": k, "label": l, "done": bool(getattr(w, k, False)), "date": _when(w, l)})
+                cells.append({"key": k, "label": l, "done": bool(getattr(w, k, False)), "date": _when(w, k, l)})
             cells.append({"label": "Commissioned", "done": bool(r["finished"]), "date": w.commission_date.strftime("%d %b") if w.commission_date else ""})
             ev = r.get("latest")
             grid_rows.append({"r": r, "cells": cells, "extra": stage_of(w) if stage_of(w) in ("On Hold", "Cancelled", "Not Updated") else "", "remark": (ev.text if ev else ""),
