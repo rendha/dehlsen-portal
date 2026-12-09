@@ -35,6 +35,10 @@ SHEET = [
 ]
 
 
+# the sheet spells these differently from the portal; they are the same customers (confirmed by the owner), so the portal's spelling is kept
+ALIASES = {_compact("Kuthiravattam Majid"): "KUTHIRAVATTOM MASJID (MAYIN ALI)", _compact("MOIEEN TOWER"): "MOIDEEN TOWER", _compact("Sayid Shameem"): "SAYED SHAMEEM"}
+
+
 def _money(n):
     return "{:,}".format(int(n))
 
@@ -52,14 +56,19 @@ class Command(BaseCommand):
         new_col = new_work = linked = skipped = 0
         for sales, name, kw, quote, got, date in SHEET:
             key = _compact(name)
-            col = next((c for c in cols if _compact(c.customer) == key), None)
-            work = next((w for w in works if _compact(w.name) == key), None)
+            look = _compact(ALIASES.get(key, name))
+            col = next((c for c in cols if _compact(c.customer) == look), None)
+            work = next((w for w in works if _compact(w.name) == look), None)
             if work is None and col is not None:
                 work = next((w for w in works if w.collection_id == col.pk), None)
             if col is None and work is not None and work.collection_id:
                 col = next((c for c in cols if c.pk == work.collection_id), None)
             near_c = None if col else next((c for c in cols if _same(c.customer, name)), None)
             near_w = None if work else next((w for w in works if _same(w.name, name)), None)
+            if work is not None:
+                name = work.name                           # keep the spelling the portal already has
+            elif col is not None:
+                name = col.customer
             head = "%-22s %-7s Rs %9s of %9s" % (name, sales, _money(got), _money(quote))
             if near_c is not None or near_w is not None:
                 skipped += 1
