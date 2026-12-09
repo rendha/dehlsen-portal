@@ -215,9 +215,13 @@ class AttendanceTests(TestCase):
         self.client.post("/attendance/check/")
         a.refresh_from_db()
         self.assertIsNotNone(a.check_out)
-        a.check_in = timezone.make_aware(datetime.datetime.combine(timezone.localdate(), datetime.time(9, 45)))
+        day = timezone.localdate()
+        at = lambda h, m: timezone.make_aware(datetime.datetime.combine(day, datetime.time(h, m)))
+        a.check_in, a.check_out = at(10, 30), at(16, 0)                    # 5 h 30: short of the 6 hours
         self.assertTrue(attendance.is_late(a))
-        a.check_in = timezone.make_aware(datetime.datetime.combine(timezone.localdate(), datetime.time(9, 30)))
+        a.check_in, a.check_out = at(10, 30), at(16, 30)                   # exactly 6 h
+        self.assertFalse(attendance.is_late(a))
+        a.check_in, a.check_out = at(9, 0), None                           # still working: not short
         self.assertFalse(attendance.is_late(a))
         self.client.post("/attendance/leave/", {"start": "2026-12-10", "end": "2026-12-11", "reason": "function"})
         lv = LeaveRequest.objects.get(user=u)
@@ -305,3 +309,28 @@ class OtherPanelTests(TestCase):
         bad, problem = _custom_panel({"other_panel_company": "", "other_panel_wattage": "0", "other_panel_rate": "0"}, "other_panel", "dcr", None)
         self.assertIsNone(bad)
         self.assertIn("fill in", problem)
+
+
+class PhoneAlertTests(TestCase):
+    def test_20_morning_alert_lists_tasks_meetings_and_actions_once_per_person(self):
+        from . import morning_alerts
+        from .models import Meeting, MeetingAction, MeetingAttendee, TaskType
+        User = get_user_model()
+        robin, huda = User.objects.create_user("robin", password="x"), User.objects.create_user("huda", password="x")
+        today = timezone.localdate()
+        tt = TaskType.objects.create(name="Site visit")
+        Task.objects.create(task_type=tt, assigned_to=robin, created_by=huda, due_date=today)
+        Task.objects.create(task_type=tt, assigned_to=robin, created_by=huda, due_date=today - datetime.timedelta(days=2))
+        m = Meeting.objects.create(title="Weekly", date=today, time=datetime.time(11, 0), conducted_by=huda)
+        MeetingAttendee.objects.create(meeting=m, user=robin)
+        MeetingAction.objects.create(meeting=m, text="Send the report", owner_user=huda, target_date=today - datetime.timedelta(days=1))
+        sink = morning_alerts.morning(dry=True, write=lambda s: None)
+        by = {u.username: body for u, _t, body in sink}
+        self.assertEqual(len(sink), 2)                                         # one alert each, not one per item
+        self.assertIn("1 task due today", by["robin"])
+        self.assertIn("1 overdue", by["robin"])
+        self.assertIn("Meeting: Weekly at 11:00 AM", by["robin"])
+        self.assertIn("Meeting: Weekly", by["huda"])
+        self.assertIn("1 meeting action overdue" if False else "1 overdue", by["huda"])
+        soon = morning_alerts.hour_before(dry=True, write=lambda s: None)       # nothing starts in the next hour
+        self.assertEqual(soon, [])

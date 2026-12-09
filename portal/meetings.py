@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from . import morning_alerts
 from .models import Meeting, MeetingAction, MeetingAttendee, MeetingPoint
 
 
@@ -101,6 +102,7 @@ def meeting_new(request):
         for line in (P.get("others") or "").splitlines():
             if line.strip():
                 MeetingAttendee.objects.create(meeting=m, name=line.strip()[:120])
+        morning_alerts.tell_meeting(m, [a.user for a in m.attendees.select_related("user") if a.user_id], "New meeting from %s" % _name(request.user), skip=request.user)
         messages.success(request, "Meeting scheduled.")
         return redirect("meeting", pk=m.pk)
     prev = list(Meeting.objects.order_by("-date")[:60])
@@ -181,6 +183,7 @@ def meeting_do(request, pk):
         title = (P.get("title") or "").strip()
         if title:
             m.title = title[:200]
+        was = (m.date, m.time)
         m.date = _date(P.get("date"), m.date)
         m.time = _time(P.get("time"))
         m.venue = (P.get("venue") or "").strip()[:200]
@@ -192,12 +195,15 @@ def meeting_do(request, pk):
         m.prepared_by = (P.get("prepared_by") or "").strip()[:120]
         m.approved_by = (P.get("approved_by") or "").strip()[:120]
         m.save()
+        if (m.date, m.time) != was and m.status == "scheduled":
+            morning_alerts.tell_meeting(m, [a.user for a in m.attendees.select_related("user") if a.user_id], "Meeting moved", skip=request.user)
         messages.success(request, "Saved.")
     elif op == "att_add":
         if (P.get("user") or "").isdigit():
             u = User.objects.filter(pk=P.get("user")).first()
             if u and not m.attendees.filter(user=u).exists():
                 MeetingAttendee.objects.create(meeting=m, user=u)
+                morning_alerts.tell_meeting(m, [u], "You are added to a meeting", skip=request.user)
         for line in (P.get("others") or "").splitlines():
             if line.strip():
                 MeetingAttendee.objects.create(meeting=m, name=line.strip()[:120])
@@ -229,12 +235,16 @@ def meeting_do(request, pk):
             u, nm = _owner(P, m)
             if op == "action_add":
                 pt = m.points.filter(pk=P.get("point")).first() if (P.get("point") or "").isdigit() else None
-                MeetingAction.objects.create(meeting=m, point=pt, text=text[:500], owner_user=u, owner_name=nm, target_date=_date(P.get("target_date")))
+                act = MeetingAction.objects.create(meeting=m, point=pt, text=text[:500], owner_user=u, owner_name=nm, target_date=_date(P.get("target_date")))
+                morning_alerts.tell_action(act, by=request.user)
             else:
                 a = m.actions.filter(pk=P.get("id")).first()
                 if a:
+                    new_owner = u is not None and u.pk != a.owner_user_id
                     a.text, a.owner_user, a.owner_name, a.target_date = text[:500], u, nm, _date(P.get("target_date"))
                     a.save()
+                    if new_owner:
+                        morning_alerts.tell_action(a, by=request.user)
         else:
             messages.error(request, "Write what has to be done.")
     elif op == "action_del":

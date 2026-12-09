@@ -859,7 +859,7 @@ class Campaign(models.Model):
 
 
 class Attendance(models.Model):
-    """One person's day: when he checked in and out.  Late = checked in after the office start (9:30)."""
+    """One person's day: when he checked in and out.  Short = worked less than 6 hours."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="attendance_days")
     date = models.DateField(db_index=True)
     check_in = models.DateTimeField(null=True, blank=True)

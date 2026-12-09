@@ -13,8 +13,7 @@ from django.views.decorators.http import require_POST
 
 from .models import Attendance, LeaveRequest
 
-OFFICE_START = datetime.time(9, 30)
-OFFICE_END = datetime.time(17, 30)
+MIN_HOURS = 6                                            # everyone works at least 6 hours a day, whenever they start
 WEEKLY_OFF = 6                                           # Sunday
 
 
@@ -43,9 +42,15 @@ def _local(dt):
     return timezone.localtime(dt) if dt else None
 
 
+def worked_minutes(att):
+    return int((att.check_out - att.check_in).total_seconds() // 60) if (att and att.check_in and att.check_out) else None
+
+
 def is_late(att):
-    t = _local(att.check_in)
-    return bool(t and t.time().replace(second=0, microsecond=0) > OFFICE_START)
+    """'Short' day: checked in and out, but worked less than 6 hours.  (The status key stays "late" for the pages and payroll.)
+    A day that is still going on, or has no check-out yet, is not short."""
+    m = worked_minutes(att)
+    return m is not None and m < MIN_HOURS * 60
 
 
 def _leave_days(user_ids, start, end):
@@ -94,7 +99,7 @@ def attendance(request):
     view = "admin" if (admin and request.GET.get("v") == "admin") else "me"
     first = _month(request)
     last = first.replace(day=calendar.monthrange(first.year, first.month)[1])
-    ctx = {"admin": admin, "view": view, "today": today, "start": OFFICE_START, "month": first, "month_key": first.strftime("%Y-%m"),
+    ctx = {"admin": admin, "view": view, "today": today, "min_hours": MIN_HOURS, "month": first, "month_key": first.strftime("%Y-%m"),
            "prev_month": (first - datetime.timedelta(days=1)).strftime("%Y-%m"), "next_month": (last + datetime.timedelta(days=1)).strftime("%Y-%m")}
     if view == "me":
         mine = {a.date: a for a in Attendance.objects.filter(user=user, date__gte=first, date__lte=last)}
@@ -160,12 +165,12 @@ def check(request):
     if not a.check_in:
         a.check_in = now
         a.save(update_fields=["check_in"])
-        messages.success(request, "Checked in at %s.%s" % (_fmt(now), " You are late." if is_late(a) else ""))
+        messages.success(request, "Checked in at %s." % _fmt(now))
     elif not a.check_out:
         a.check_out = now
         a.save(update_fields=["check_out"])
         mins = int((now - a.check_in).total_seconds() // 60)
-        messages.success(request, "Checked out at %s. Total %d h %d min." % (_fmt(now), mins // 60, mins % 60))
+        messages.success(request, "Checked out at %s. Total %d h %d min.%s" % (_fmt(now), mins // 60, mins % 60, " That is less than %d hours." % MIN_HOURS if mins < MIN_HOURS * 60 else ""))
     else:
         messages.info(request, "You have already checked out today.")
     return redirect("attendance")
@@ -251,8 +256,8 @@ def sheet_csv(request):
     resp = HttpResponse(content_type="text/csv")
     resp["Content-Disposition"] = 'attachment; filename="attendance-%s.csv"' % first.strftime("%Y-%m")
     w = csv.writer(resp)
-    w.writerow(["Name"] + [d.day for d in days] + ["Present", "Late", "Leave", "Absent"])
-    code = {"present": "P", "late": "Late", "leave": "L", "absent": "A", "off": "", "": "", "notyet": ""}
+    w.writerow(["Name"] + [d.day for d in days] + ["Present", "Short (under 6 h)", "Leave", "Absent"])
+    code = {"present": "P", "late": "Short", "leave": "L", "absent": "A", "off": "", "": "", "notyet": ""}
     for p in people:
         row, tot = [], {"present": 0, "late": 0, "leave": 0, "absent": 0}
         for d in days:

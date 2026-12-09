@@ -33,12 +33,6 @@ select.small{width:auto;padding:6px 10px;margin:0;font-size:13px}
 <div id="daylist" style="color:var(--mut);font-size:14px">Tap a day on the calendar to see what is planned and which tasks are due, and to give a task for that date.</div></div>
 </div>
 
-<div class="card list dir"><h3 style="margin-top:0">Who does which task</h3>
-{% for t in directory %}<div class="it"><div><b>{{ t.name }}</b>
-{% if t.people %}<small>{% for p in t.people %}{{ p.name }}{% if p.note %} ({{ p.note }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
-{% else %}<small style="color:var(--red)">nobody yet: add people in the admin (Task types)</small>{% endif %}</div></div>
-{% empty %}<p style="color:var(--mut);margin:0">No tasks are set up yet. In the admin (<b>Task types</b>) add the tasks and the people who do each one.</p>{% endfor %}</div>
-
 <div class="card list"><h3 style="margin-top:0">All tasks given</h3>
 {% for r in rows %}<div class="it {% if r.done %}dim{% endif %}"><span class="dot" style="background:{% if r.done %}#9aa5b4{% else %}{{ r.color }}{% endif %}"></span>
 <div><a href="{{ r.url }}"><b>{{ r.type }}</b></a><small>Given by {{ r.by }} to {{ r.to }} · added {{ r.added }}</small>{% if r.details %}<small> · {{ r.details|truncatechars:60 }}</small>{% endif %}<br>

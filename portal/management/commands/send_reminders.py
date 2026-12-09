@@ -101,6 +101,14 @@ class Command(BaseCommand):
             push(person, "Daily summary", body, "/")
             sent["summary"] += 1
 
+        # 3a. tasks due / overdue, meetings today, meeting action items: one phone alert per person (portal/morning_alerts.py)
+        try:
+            from portal import morning_alerts
+            if today.weekday() != 6:                                         # not on Sunday
+                morning_alerts.morning(dry, self.stdout.write)
+        except Exception as error:
+            self.stdout.write("   task / meeting alerts skipped: %s" % error)
+
         # 3b. lead due dates: site visit by / quotation by
         try:
             from portal import lead_dates
