@@ -27,7 +27,7 @@ select.small{width:auto;padding:6px 10px;margin:0;font-size:13px}
 <select class="small" id="who"><option value="">Everyone</option>{% for p in people %}<option>{{ p }}</option>{% endfor %}</select></div>
 <div class="nav"><button type="button" id="prev">&lsaquo;</button><b id="mtitle"></b><button type="button" id="next">&rsaquo;</button><button type="button" id="todaybtn">Today</button></div>
 <div class="cal" id="cal"></div>
-<div class="legend"><span><i style="background:#3B73B9"></i>Cleaning</span><span><i style="background:#2e9e5b"></i>Other service</span><span><i style="background:#E8730C"></i>Task (due date)</span><span><i style="background:#d64545"></i>Overdue task</span><span><i style="background:#9aa5b4"></i>Done</span></div>
+<div class="legend" id="legend"></div>
 <p id="calmsg" style="color:var(--red);font-size:13px;margin:8px 0 0"></p></div>
 <div class="card list" id="daycard"><h3 style="margin-top:0" id="daytitle">Tap a day</h3>
 <div id="daylist" style="color:var(--mut);font-size:14px">Tap a day on the calendar to see what is planned and which tasks are due, and to give a task for that date.</div></div>
@@ -40,7 +40,7 @@ select.small{width:auto;padding:6px 10px;margin:0;font-size:13px}
 {% empty %}<p style="color:var(--mut);margin:0">No tasks are set up yet. In the admin (<b>Task types</b>) add the tasks and the people who do each one.</p>{% endfor %}</div>
 
 <div class="card list"><h3 style="margin-top:0">All tasks given</h3>
-{% for r in rows %}<div class="it {% if r.done %}dim{% endif %}"><span class="dot" style="background:{% if r.done %}#9aa5b4{% elif r.overdue %}#d64545{% else %}#E8730C{% endif %}"></span>
+{% for r in rows %}<div class="it {% if r.done %}dim{% endif %}"><span class="dot" style="background:{% if r.done %}#9aa5b4{% else %}{{ r.color }}{% endif %}"></span>
 <div><a href="{{ r.url }}"><b>{{ r.type }}</b></a><small>Given by {{ r.by }} to {{ r.to }} · added {{ r.added }}</small>{% if r.details %}<small> · {{ r.details|truncatechars:60 }}</small>{% endif %}<br>
 <span class="tag{% if r.overdue %} r{% elif r.done %} g{% endif %}">{{ r.due }} · {{ r.left }}</span></div></div>
 {% empty %}<p style="color:var(--mut)">No tasks yet. Tap <b>+ Give a task</b>.</p>{% endfor %}</div>
@@ -80,6 +80,9 @@ select.small{width:auto;padding:6px 10px;margin:0;font-size:13px}
         (list.length > 3 ? '<div class="n">+' + (list.length - 3) + " more</div>" : "") + "</button>";
     }
     grid.innerHTML = html;
+    var seen = {}, lg = "";                                  // the colour key: one entry for every kind of task / service shown this month
+    events.forEach(function (e) { var p = e.extendedProps || {}, n = p.kind === "task" ? p.type : p.type || "Service"; if (!seen[n] && e.backgroundColor !== "#9aa5b4") { seen[n] = 1; lg += '<span><i style="background:' + e.backgroundColor + '"></i>' + esc(n) + "</span>"; } });
+    document.getElementById("legend").innerHTML = lg + '<span><i style="background:#9aa5b4"></i>Done</span><span>! = overdue</span>';
     grid.querySelectorAll(".cell").forEach(function (c) { c.onclick = function () { select(c.getAttribute("data-key"), true); }; });
   }
 

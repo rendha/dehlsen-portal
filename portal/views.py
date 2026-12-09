@@ -1228,9 +1228,23 @@ def _safe_next(request, default):
     return target if target.startswith("/task/") else default
 
 
+TASK_COLORS = ["#0E9F8E", "#7C4DDB", "#D6459A", "#5B5BD6", "#7A9A1E", "#A23BA8", "#1C8C6E", "#8B5E3C", "#00838F", "#8E44AD", "#C0A020", "#2E7D32"]   # no orange, no red (red/grey are kept for overdue / done)
+
+
+def task_color(task):
+    """Each kind of task has its own colour (blues, greens, purples - no orange); the same kind always gets the same one."""
+    return TASK_COLORS[task.task_type_id % len(TASK_COLORS)]
+
+
+def service_color(name):
+    """A service other than cleaning (inverter fixing, ...) keeps one colour per service name; cleaning stays blue."""
+    import zlib
+    return TASK_COLORS[zlib.crc32((name or "").strip().lower().encode()) % len(TASK_COLORS)]
+
+
 def _task_row(task, user):
     """One task as the pages and the calendar show it."""
-    return {
+    return {"color": task_color(task),
         "id": task.id, "type": task.task_type.name, "details": task.details,
         "by": notify.name_of(task.created_by), "to": notify.name_of(task.assigned_to),
         "added": "%d %s" % (timezone.localtime(task.created_at).day, timezone.localtime(task.created_at).strftime("%b")),
@@ -1277,9 +1291,9 @@ def task_events(request):
         cal = cal.filter(assigned_to=request.user)
     for t in cal:
         row = _task_row(t, request.user)
-        color = GREY if t.done else RED if t.overdue else ORANGE
+        color = GREY if t.done else row["color"]            # each kind of task has its own colour; overdue shows with a ! in front
         events.append({
-            "id": "t%d" % t.id, "title": "%s · %s→%s" % (t.task_type.name, row["by"].split(" ")[0], row["to"].split(" ")[0]),
+            "id": "t%d" % t.id, "title": "%s%s · %s→%s" % ("! " if (t.overdue and not t.done) else "", t.task_type.name, row["by"].split(" ")[0], row["to"].split(" ")[0]),
             "start": t.due_date.isoformat() + ("T" + t.due_time.strftime("%H:%M:%S") if t.due_time else ""),
             "allDay": t.due_time is None, "backgroundColor": color, "borderColor": color,
             "extendedProps": dict(row, kind="task", person=row["to"]),
@@ -1293,7 +1307,7 @@ def task_events(request):
             service = s.service_name
             cleaning = service.strip().lower() == "cleaning"
             name = s.get_customer_name() or ""
-            color = GREY if s.status == "Completed" else (BLUE if cleaning else GREEN)
+            color = GREY if s.status == "Completed" else (BLUE if cleaning else service_color(service))
             events.append({
                 "id": "s%d" % s.id, "title": name if cleaning else "%s – %s" % (service, name),
                 "start": s.scheduled_date.isoformat() + ("T" + s.scheduled_time.strftime("%H:%M:%S") if s.scheduled_time else ""),

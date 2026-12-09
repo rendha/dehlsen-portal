@@ -15,7 +15,8 @@ from .project_work import can_edit
 
 
 # The contractor lists of the Project List workbook (Settings sheet).  Anyone else is typed under "Other".
-CONTRACTORS = [("Electrical", ["AFSAL", "SAHAD", "MUSIN", "JIJO", "DEHLSEN"]), ("Structure", ["MIDHUN", "ABID", "SADIK", "SHIVAPRASAD"])]
+CONTRACTORS = [("Electrical", ["AFSAL", "SAHAD", "MUSIN", "JIJO", "DEHLSEN"]), ("Structure", ["MIDHUN", "ABID", "SADIK", "SHIVAPRASAD"]),
+               ("Our team", ["AJAY", "MISAB", "SAJITH", "ARUN", "SAMEER", "RISWAN", "HUDA", "FOUSAN"])]
 
 
 def _date(s, default=None):

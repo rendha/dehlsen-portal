@@ -68,7 +68,7 @@
 <input type="hidden" name="date" value="{{ sel|date:'Y-m-d' }}">
 <label>Who is going</label>
 <select name="team" id="team" onchange="crewPick(this)" required><option value="">Choose a contractor...</option>
-{% for grp, names in contractors %}<optgroup label="{{ grp }} contractors">{% for n in names %}<option value="{{ n }}" data-work="{{ grp }}">{{ n }}</option>{% endfor %}</optgroup>{% endfor %}
+{% for grp, names in contractors %}<optgroup label="{% if grp == 'Our team' %}Our team{% else %}{{ grp }} contractors{% endif %}">{% for n in names %}<option value="{{ n }}" data-work="{{ grp }}">{{ n }}</option>{% endfor %}</optgroup>{% endfor %}
 <option value="__other__">Other (type the name)</option></select>
 <input name="team_other" id="team_other" list="teams" placeholder="Type the name(s), e.g. Ravi, Anil" autocomplete="off" style="display:none">
 <datalist id="teams">{% for t in teams %}<option value="{{ t }}">{% endfor %}</datalist>
