@@ -2,6 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}Dehlsen Energy{% endblock %}</title>
+<script>(function(){try{var m=localStorage.getItem("dh_theme")||"auto",d=m==="dark"||(m==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);if(d){document.documentElement.setAttribute("data-theme","dark");}}catch(e){}})();</script>
 <link rel="manifest" href="{% url 'manifest' %}">
 <meta name="theme-color" content="#3B73B9">
 <meta name="mobile-web-app-capable" content="yes">
@@ -32,6 +33,9 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 .note{background:#fff8e6;border:1px solid #f1deaa;border-radius:12px;padding:10px 12px;font-size:13px;margin:10px 0}.note.ok{background:#e9f7ee;border-color:#bfe3cc}.note.bad{background:#fde8e8;border-color:#f3c3c3}
 .wa{background:#dcf8c6;border-radius:12px;padding:10px 12px;font-size:14px;white-space:pre-line;max-width:440px;margin:8px 0}
 .dim{opacity:.55}
+html[data-theme="dark"]{background:#fff;filter:invert(.9) hue-rotate(180deg)}
+html[data-theme="dark"] img,html[data-theme="dark"] video,html[data-theme="dark"] iframe,html[data-theme="dark"] canvas,html[data-theme="dark"] .nodark{filter:invert(1) hue-rotate(180deg)}
+.pill.gear{padding:6px 10px;line-height:1;font-size:15px}
 </style>
 {% block head %}{% endblock %}
 </head><body>
@@ -40,6 +44,14 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("{% url 'service_worker' %}", { scope: "/" }).catch(function () {}); });
 }
+</script>
+<script>
+(function(){
+  if(location.pathname.indexOf("/settings")===0){return;}
+  function gear(){var t=document.querySelector(".top");if(!t||t.querySelector(".gear")){return;}
+    var a=document.createElement("a");a.className="pill gear";a.href="{% url 'settings' %}";a.setAttribute("aria-label","Settings");a.title="Settings";a.innerHTML="&#9881;";t.appendChild(a);}
+  if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",gear);}else{gear();}
+})();
 </script>
 {% if push_key %}<div id="pushask" style="display:none;position:fixed;inset:0;z-index:2147483000;background:rgba(20,40,70,.45);align-items:center;justify-content:center;padding:20px">
 <div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:22px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)">

@@ -1,0 +1,61 @@
+{% extends "portal/base.html" %}
+{% block title %}Settings · Dehlsen Energy{% endblock %}
+{% block head %}<style>
+.opt{display:flex;gap:8px}.opt button{flex:1;padding:11px 0;border-radius:10px;border:1px solid var(--line);background:#eef3fa;color:var(--blue);font:inherit;font-size:14px;cursor:pointer}
+.opt button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.sw{position:relative;width:46px;height:26px;border-radius:999px;background:#c5cfdc;border:0;cursor:pointer;flex:none;padding:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on{background:var(--green)}.sw.on::after{left:23px}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:12px}
+</style>{% endblock %}
+{% block body %}<div class="app">
+<div class="top"><div><h1>Settings</h1><small>Saved on this device only</small></div><a class="pill" href="{% url 'home' %}">&lsaquo; Home</a></div>
+<div class="card" style="max-width:560px;margin:0 auto 14px">
+<b>Appearance</b><div style="color:var(--mut);font-size:12px;margin:2px 0 10px">Choose how the portal looks on this device</div>
+<div class="opt" id="theme"><button type="button" data-m="light">Light</button><button type="button" data-m="dark">Dark</button><button type="button" data-m="auto">Automatic</button></div>
+</div>
+<div class="card" style="max-width:560px;margin:0 auto">
+<b>Notifications</b><div style="color:var(--mut);font-size:12px;margin:2px 0 12px">Tasks, meetings and action items</div>
+{% if push_key %}
+<div class="srow"><span id="pstate">Alerts on this device</span><button class="sw" id="psw" type="button" aria-label="Alerts on this device"></button></div>
+<div id="pmsg" style="color:var(--mut);font-size:13px;margin-top:10px"></div>
+<button class="btn w" id="ptest" type="button" style="margin-top:12px;display:none">Send a test alert</button>
+{% else %}
+<div style="color:var(--mut);font-size:13px">Alerts are not set up on the server yet.</div>
+{% endif %}
+</div>
+</div>
+<script>
+(function(){
+  var tb=document.querySelectorAll("#theme button");
+  function cur(){try{return localStorage.getItem("dh_theme")||"auto";}catch(e){return "auto";}}
+  function show(){var m=cur();tb.forEach(function(b){b.classList.toggle("on",b.dataset.m===m);});}
+  tb.forEach(function(b){b.onclick=function(){try{localStorage.setItem("dh_theme",b.dataset.m);}catch(e){}
+    var m=b.dataset.m,d=m==="dark"||(m==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);
+    if(d){document.documentElement.setAttribute("data-theme","dark");}else{document.documentElement.removeAttribute("data-theme");}show();};});
+  show();
+{% if push_key %}
+  var KEY="{{ push_key }}",sw=document.getElementById("psw"),msg=document.getElementById("pmsg"),tst=document.getElementById("ptest"),reg=null,sub=null;
+  var CSRF="{{ csrf_token }}";
+  function toBytes(b64){var p="=".repeat((4-b64.length%4)%4),s=(b64+p).replace(/-/g,"+").replace(/_/g,"/"),r=atob(s),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o;}
+  function post(url,body){return fetch(url,{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":CSRF},body:JSON.stringify(body||{})});}
+  function paint(){var on=!!sub&&Notification.permission==="granted";sw.classList.toggle("on",on);tst.style.display=on?"block":"none";}
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+    sw.disabled=true;msg.textContent="This browser can't show alerts. On an iPhone, open the portal from the Home Screen icon (iOS 16.4 or newer).";
+  }else{
+    navigator.serviceWorker.ready.then(function(r){reg=r;return r.pushManager.getSubscription();}).then(function(s){sub=s;paint();
+      if(Notification.permission==="denied"){msg.textContent="Alerts are blocked for this site. Allow them in your phone or browser settings, then come back.";}});
+    sw.onclick=function(){
+      if(!reg){return;}
+      if(sub){var ep=sub.endpoint;sub.unsubscribe().then(function(){return post("{% url 'push_unsubscribe' %}",{endpoint:ep});}).then(function(){sub=null;msg.textContent="Alerts are off on this device.";paint();});return;}
+      Notification.requestPermission().then(function(p){
+        if(p!=="granted"){msg.textContent="Alerts were not allowed. Allow them in your phone or browser settings.";return;}
+        return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:toBytes(KEY)}).then(function(s){sub=s;return post("{% url 'push_subscribe' %}",s.toJSON());}).then(function(){msg.textContent="Alerts are on for this device.";try{localStorage.removeItem("dh_push_later");}catch(e){}paint();});
+      }).catch(function(){msg.textContent="Couldn't turn alerts on. Try again.";});
+    };
+    tst.onclick=function(){msg.textContent="Sending...";post("{% url 'push_test' %}").then(function(r){return r.json();}).then(function(d){msg.textContent=d.sent?("Test alert sent to "+d.sent+" device"+(d.sent>1?"s":"")+"."):("Not sent. "+(d.why||""));}).catch(function(){msg.textContent="Not sent. Try again.";});};
+  }
+{% endif %}
+})();
+</script>
+{% endblock %}

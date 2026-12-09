@@ -1502,6 +1502,22 @@ def push_test(request):
     return JsonResponse({"sent": sent, "saved": len(subs), "why": " | ".join(errors[:2])})
 
 
+@require_POST
+def push_unsubscribe(request):
+    """Settings: this phone's alerts are switched off, so forget it."""
+    try:
+        endpoint = json.loads(request.body.decode("utf-8"))["endpoint"]
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"ok": False}, status=400)
+    PushSubscription.objects.filter(user=request.user, endpoint=endpoint[:500]).delete()
+    return JsonResponse({"ok": True})
+
+
+def settings_page(request):
+    """Settings: light or dark look, and alerts for this phone. Both are per device."""
+    return render(request, "portal/settings.html")
+
+
 @login_not_required
 def manifest(request):
     return JsonResponse({

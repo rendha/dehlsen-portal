@@ -109,6 +109,8 @@ urlpatterns = [
     path("task/<int:pk>/reschedule/", views.task_reschedule, name="task_reschedule"),
     path("task/push/subscribe/", views.push_subscribe, name="push_subscribe"),
     path("task/push/test/", views.push_test, name="push_test"),
+    path("task/push/off/", views.push_unsubscribe, name="push_unsubscribe"),
+    path("settings/", views.settings_page, name="settings"),
     # the files that make the site installable as an app on a phone (one for the whole site)
     path("manifest.webmanifest", views.manifest, name="manifest"),
     path("sw.js", views.service_worker, name="service_worker"),
