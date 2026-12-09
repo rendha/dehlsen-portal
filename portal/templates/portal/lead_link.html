@@ -2,10 +2,10 @@
 {% block title %}{% if mode == "link" %}Link a quotation{% else %}Quotations without a lead{% endif %} - Dehlsen Energy{% endblock %}
 {% block head %}<style>
 .bar{display:flex;gap:8px;margin:0 0 12px}.bar input{margin:0;flex:1}.bar button{border:0;border-radius:10px;padding:0 16px;background:var(--blue);color:#fff;font:inherit;cursor:pointer}
-.q{background:#fff;border-radius:14px;padding:12px 14px;margin:0 0 10px;box-shadow:0 2px 10px rgba(30,50,80,.06);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.q small{color:var(--mut);display:block}.tag{display:inline-block;font-size:11px;border-radius:999px;padding:2px 9px;background:#eef3fa;color:var(--blue);font-weight:600;margin-left:4px}.tag.g{background:#e3f5ea;color:var(--green)}.tag.a{background:#fff1d6;color:#b36b00}
-.q button{border:0;border-radius:10px;padding:8px 14px;background:var(--blue);color:#fff;font:inherit;cursor:pointer}.q button.o{background:#eef3fa;color:var(--ink)}
-.msg{border-radius:12px;padding:10px 14px;margin:0 0 12px;background:#e9f7ee;border:1px solid #bfe3cc}.msg.error{background:#fde8e8;border-color:#f0b9b9}
+.q{background:var(--b-ffffff,#ffffff);border-radius:14px;padding:12px 14px;margin:0 0 10px;box-shadow:0 2px 10px rgba(30,50,80,.06);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.q small{color:var(--mut);display:block}.tag{display:inline-block;font-size:11px;border-radius:999px;padding:2px 9px;background:var(--b-eef3fa,#eef3fa);color:var(--blue);font-weight:600;margin-left:4px}.tag.g{background:var(--b-e3f5ea,#e3f5ea);color:var(--green)}.tag.a{background:var(--b-fff1d6,#fff1d6);color:var(--t-b36b00,#b36b00)}
+.q button{border:0;border-radius:10px;padding:8px 14px;background:var(--blue);color:#fff;font:inherit;cursor:pointer}.q button.o{background:var(--b-eef3fa,#eef3fa);color:var(--ink)}
+.msg{border-radius:12px;padding:10px 14px;margin:0 0 12px;background:var(--b-e9f7ee,#e9f7ee);border:1px solid var(--l-bfe3cc,#bfe3cc)}.msg.error{background:var(--b-fde8e8,#fde8e8);border-color:var(--l-f0b9b9,#f0b9b9)}
 </style>{% endblock %}
 {% block body %}<div class="app">
 <div class="top"><div><h1>{% if mode == "link" %}Link a quotation{% else %}Quotations without a lead{% endif %}</h1>

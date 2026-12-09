@@ -1,8 +1,8 @@
 {% extends "portal/base.html" %}
 {% block title %}Bank loan · Dehlsen Energy{% endblock %}
 {% block head %}<style>
-.st{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#e8edf3}
-.st.applied,.st.query{background:#fff3cd;color:#8a5a00}.st.rejected,.st.lost{background:#fde4e1;color:#b02a1c}.st.sanctioned{background:#e3f5ea;color:#1f7a43}
+.st{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:var(--b-e8edf3,#e8edf3)}
+.st.applied,.st.query{background:var(--b-fff3cd,#fff3cd);color:var(--t-8a5a00,#8a5a00)}.st.rejected,.st.lost{background:var(--b-fde4e1,#fde4e1);color:var(--t-b02a1c,#b02a1c)}.st.sanctioned{background:var(--b-e3f5ea,#e3f5ea);color:var(--t-1f7a43,#1f7a43)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .hist{font-size:13px;margin:6px 0 0;padding-left:16px;color:var(--mut)}
 </style>{% endblock %}
@@ -31,7 +31,7 @@
 </div>
 {% if saved and loan.active and loan.status != "rejected" %}
 <div class="acts">
-<button class="btn" type="submit" name="action" value="sanctioned" style="background:#e3f5ea;border-color:#2e9e5b;color:#1f7a43;font-weight:700" onclick="return confirm('Bank has sanctioned the loan? This marks the lead Won and makes the project.');">Sanctioned</button>
+<button class="btn" type="submit" name="action" value="sanctioned" style="background:var(--b-e3f5ea,#e3f5ea);border-color:#2e9e5b;color:var(--t-1f7a43,#1f7a43);font-weight:700" onclick="return confirm('Bank has sanctioned the loan? This marks the lead Won and makes the project.');">Sanctioned</button>
 <button class="btn" type="submit" name="action" value="reject" onclick="var r=prompt('Why was it rejected?','');if(r===null){return false}this.form.reject_reason.value=r;">Rejected</button>
 </div><input type="hidden" name="reject_reason" value="">{% endif %}
 {% if loan.status == "rejected" %}

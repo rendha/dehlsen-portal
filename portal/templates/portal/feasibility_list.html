@@ -11,7 +11,7 @@
 {% block body %}<div class="app fl">
 <div class="top"><div><h1>KSEB services</h1><small>{% if head %}Everybody's leads{% else %}Your leads{% endif %}</small></div><a class="pill" href="{% url 'sales_home' %}">&lsaquo; Sales</a></div>
 <a class="go" href="{{ site_url }}" target="_blank" rel="noopener">Check feasibility on the government site &#8599;</a>
-<a class="go" href="{{ bill_url }}" target="_blank" rel="noopener" style="background:#fff;color:var(--blue);border:2px solid var(--blue)">View the electricity bill &#8599;</a>
+<a class="go" href="{{ bill_url }}" target="_blank" rel="noopener" style="background:var(--b-ffffff,#ffffff);color:var(--blue);border:2px solid var(--blue)">View the electricity bill &#8599;</a>
 <div class="cnt"><div><b>{{ waiting|length }}</b><span>To check</span></div><div><b>{{ issue|length }}</b><span>Not feasible</span></div><div><b>{{ ok|length }}</b><span>Feasible</span></div></div>
 
 <h3>Visited, feasibility not checked yet</h3>

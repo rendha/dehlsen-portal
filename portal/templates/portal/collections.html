@@ -9,7 +9,7 @@
 <div><small style="color:var(--mut)">Sold</small><b style="display:block;font-size:19px">{{ t.net_short }}</b></div>
 <div><small style="color:var(--mut)">Collected</small><b style="display:block;font-size:19px;color:var(--green)">{{ t.got_short }}</b></div>
 <div><small style="color:var(--mut)">Still to collect</small><b style="display:block;font-size:19px;color:var(--orange)">{{ t.left_short }}</b></div></div>
-<div style="background:#e8eef6;border-radius:999px;height:14px;overflow:hidden"><div style="width:{{ t.bar }}%;height:100%;background:var(--green)"></div></div>
+<div style="background:var(--b-e8eef6,#e8eef6);border-radius:999px;height:14px;overflow:hidden"><div style="width:{{ t.bar }}%;height:100%;background:var(--green)"></div></div>
 <small style="color:var(--mut)">{{ t.percent }}% collected &middot; {{ t.projects }} projects &middot; {{ t.kw|floatformat:0 }} kW</small>
 </div>{% endwith %}
 {% include "portal/_collection_table.html" with title="All regions" lines=d.by_region kind="region" %}

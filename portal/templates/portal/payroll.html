@@ -1,10 +1,10 @@
 {% extends "portal/base.html" %}
 {% block title %}Payroll · Dehlsen Energy{% endblock %}
 {% block head %}<style>
-.pr{max-width:1100px;margin:0 auto}.pc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
-.pt{border-collapse:collapse;width:100%}.pt th,.pt td{padding:8px 6px;border-bottom:1px solid var(--line);font-size:13px;text-align:right}.pt th{background:#3B73B9;color:#fff}.pt th:first-child,.pt td:first-child{text-align:left;font-weight:600}.pt tr.tot td{background:#EAF1FA;font-weight:700}
-.pw{overflow-x:auto}.pb{border:1px solid #3B73B9;background:#fff;color:#3B73B9;border-radius:10px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block}.pb.f{background:#3B73B9;color:#fff}
-.tg{border-radius:6px;padding:2px 7px;font-weight:600;font-size:12px}.tg.ok{background:#e3f5ea;color:#1f7a43}.tg.no{background:#fff4d6;color:#8a6100}.tg.pv{background:#eef1f5;color:#6b7a90}
+.pr{max-width:1100px;margin:0 auto}.pc{background:var(--b-ffffff,#ffffff);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.pt{border-collapse:collapse;width:100%}.pt th,.pt td{padding:8px 6px;border-bottom:1px solid var(--line);font-size:13px;text-align:right}.pt th{background:#3B73B9;color:#fff}.pt th:first-child,.pt td:first-child{text-align:left;font-weight:600}.pt tr.tot td{background:var(--b-eaf1fa,#eaf1fa);font-weight:700}
+.pw{overflow-x:auto}.pb{border:1px solid #3B73B9;background:var(--b-ffffff,#ffffff);color:var(--t-3b73b9,#3b73b9);border-radius:10px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block}.pb.f{background:#3B73B9;color:#fff}
+.tg{border-radius:6px;padding:2px 7px;font-weight:600;font-size:12px}.tg.ok{background:var(--b-e3f5ea,#e3f5ea);color:var(--t-1f7a43,#1f7a43)}.tg.no{background:var(--b-fff4d6,#fff4d6);color:var(--t-8a6100,#8a6100)}.tg.pv{background:var(--b-eef1f5,#eef1f5);color:var(--t-6b7a90,#6b7a90)}
 .ef{display:flex;gap:8px;flex-wrap:wrap;align-items:end;padding:8px 0}.ef label{font-size:12px;color:var(--mut);display:block}.ef input{width:100px;margin:0}
 @media(max-width:700px){.pt th:nth-child(n+3),.pt td:nth-child(n+3){display:none}.pt th:nth-child(6),.pt td:nth-child(6){display:table-cell}}
 </style>{% endblock %}
@@ -15,13 +15,13 @@
 <form method="post" action="{% url 'payroll_calculate' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="month" value="{{ month_key }}"><button class="pb f">{% if unsaved %}Calculate {{ month|date:"F" }}{% else %}Recalculate unpaid{% endif %}</button></form>
 <a class="pb" href="{% url 'payroll_salary' %}">Salary &amp; rates</a> <a class="pb" href="{% url 'payroll_csv' %}?month={{ month_key }}">Download (opens in Excel)</a>
 {% if unsaved %}<p style="margin:8px 0 0;font-size:13px;color:var(--mut)">Grey rows are a preview from attendance. Press Calculate to save them. Loss-of-pay days are the days with no check-in and no approved leave; Sundays are paid.</p>{% endif %}
-{% if missing %}<p style="margin:8px 0 0;font-size:13px;color:#8a6100">No salary entered yet for: {% for u in missing %}{{ u.get_full_name|default:u.get_username }}{% if not forloop.last %}, {% endif %}{% endfor %}. <a href="{% url 'payroll_salary' %}">Add</a></p>{% endif %}</div>
+{% if missing %}<p style="margin:8px 0 0;font-size:13px;color:var(--t-8a6100,#8a6100)">No salary entered yet for: {% for u in missing %}{{ u.get_full_name|default:u.get_username }}{% if not forloop.last %}, {% endif %}{% endfor %}. <a href="{% url 'payroll_salary' %}">Add</a></p>{% endif %}</div>
 
 <div class="pc pw"><table class="pt"><thead><tr><th>Name</th><th>LOP</th><th>Gross</th><th>PF</th><th>ESI</th><th>Net pay</th><th>Status</th><th></th></tr></thead><tbody>
 {% for r in rows %}<tr><td>{{ r.name }}</td><td>{{ r.s.lop_days }}</td><td>{{ r.s.gross }}</td><td>{{ r.s.pf_employee }}</td><td>{{ r.s.esi_employee }}</td><td><b>{{ r.s.net }}</b></td>
 <td>{% if r.s.paid %}<span class="tg ok">Paid {{ r.s.paid_on|date:"j M" }}</span>{% elif r.saved %}<span class="tg no">To pay</span>{% else %}<span class="tg pv">Preview</span>{% endif %}</td>
 <td style="white-space:nowrap">{% if r.saved %}<a class="pb" href="{% url 'payslip' r.s.pk %}" target="_blank">Payslip</a>{% endif %}</td></tr>
-{% if r.saved and not r.s.paid %}<tr><td colspan="8" style="text-align:left;background:#f7faff"><details><summary style="cursor:pointer;color:#3B73B9;font-size:13px">Change {{ r.name }}</summary>
+{% if r.saved and not r.s.paid %}<tr><td colspan="8" style="text-align:left;background:var(--b-f7faff,#f7faff)"><details><summary style="cursor:pointer;color:var(--t-3b73b9,#3b73b9);font-size:13px">Change {{ r.name }}</summary>
 <form method="post" action="{% url 'payroll_slip_edit' r.s.pk %}" class="ef">{% csrf_token %}<input type="hidden" name="month" value="{{ month_key }}">
 <div><label>LOP days</label><input name="lop_days" value="{{ r.s.lop_days }}"></div><div><label>Bonus</label><input name="bonus" value="{{ r.s.bonus }}"></div><div><label>Prof. tax</label><input name="professional_tax" value="{{ r.s.professional_tax }}"></div><div><label>Advance taken back</label><input name="advance_deduction" value="{{ r.s.advance_deduction }}"></div><div><label>Other deduction</label><input name="other_deduction" value="{{ r.s.other_deduction }}"></div><div style="flex:1;min-width:140px"><label>Note</label><input name="note" value="{{ r.s.note }}" maxlength="200" style="width:100%"></div><button class="pb f">Save</button></form>
 <form method="post" action="{% url 'payroll_slip_paid' r.s.pk %}">{% csrf_token %}<button class="pb">Mark {{ r.name }} as paid ({{ r.s.net }})</button></form></details></td></tr>{% endif %}

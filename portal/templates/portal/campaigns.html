@@ -6,10 +6,10 @@
 .cc{background:var(--card);border-radius:14px;padding:13px 14px;margin-bottom:10px;box-shadow:0 2px 10px rgba(30,50,80,.07);border-left:5px solid var(--blue)}
 .cc.off{opacity:.6;border-left-color:#aab4c2}
 .cc h3{margin:0;font-size:16px}.cc .sub{color:var(--mut);font-size:12.5px;margin:2px 0 8px}
-.ch{display:inline-block;font-size:11.5px;font-weight:700;border-radius:8px;padding:2px 8px;background:#e8f1fb;color:#2a5a95;margin-right:4px}
+.ch{display:inline-block;font-size:11.5px;font-weight:700;border-radius:8px;padding:2px 8px;background:var(--b-e8f1fb,#e8f1fb);color:var(--t-2a5a95,#2a5a95);margin-right:4px}
 .fn{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center;margin:6px 0 8px}.fn b{display:block;font-size:17px}.fn span{font-size:11px;color:var(--mut)}
 .mo{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding-top:8px}.mo b{color:var(--ink)}
-.ac{display:flex;gap:8px;margin-top:9px}.ac a{flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px;font-size:13.5px;font-weight:700;color:var(--blue)}
+.ac{display:flex;gap:8px;margin-top:9px}.ac a{flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);background:var(--b-ffffff,#ffffff);border-radius:9px;padding:8px;font-size:13.5px;font-weight:700;color:var(--blue)}
 </style>{% endblock %}
 {% block body %}<div class="app">
 <div class="top"><div><h1>Campaigns</h1><small>Where our leads come from</small></div><a class="pill" href="{% url 'sales_home' %}">&lsaquo; Sales</a></div>
@@ -19,7 +19,7 @@
 {% for r in rows %}<div class="cc {% if not r.c.active %}off{% endif %}">
 <h3>{{ r.c.name }}{% if not r.c.active %} <small style="color:var(--mut);font-weight:400">(closed)</small>{% endif %}</h3>
 <div class="sub"><span class="ch">{{ r.c.channel_label }}</span>{% if r.c.place %}{{ r.c.place }}{% endif %}{% if r.c.start_date %} &middot; {{ r.c.start_date|date:"j M Y" }}{% if r.c.end_date %} &ndash; {{ r.c.end_date|date:"j M Y" }}{% endif %}{% endif %}</div>
-<div class="fn"><div><b>{{ r.leads }}</b><span>Leads</span></div><div><b>{{ r.called }}</b><span>Called</span></div><div><b>{{ r.visited }}</b><span>Visited</span></div><div><b>{{ r.quoted }}</b><span>Quoted</span></div><div><b style="color:#1f7a43">{{ r.won }}</b><span>Won</span></div></div>
+<div class="fn"><div><b>{{ r.leads }}</b><span>Leads</span></div><div><b>{{ r.called }}</b><span>Called</span></div><div><b>{{ r.visited }}</b><span>Visited</span></div><div><b>{{ r.quoted }}</b><span>Quoted</span></div><div><b style="color:var(--t-1f7a43,#1f7a43)">{{ r.won }}</b><span>Won</span></div></div>
 <div class="mo"><span>Open <b>{{ r.open }}</b></span><span>Lost <b>{{ r.lost }}</b></span><span>Won rate <b>{{ r.win_pct }}</b></span><span>Won value <b>{{ r.value_text }}</b></span></div>
 <div class="mo" style="border-top:0;padding-top:4px"><span>Spent <b>{{ r.spent_text }}</b></span><span>Per lead <b>{{ r.per_lead }}</b></span><span>Per won <b>{{ r.per_won }}</b></span></div>
 {% if r.c.notes %}<div style="color:var(--mut);font-size:12.5px;margin-top:6px">{{ r.c.notes }}</div>{% endif %}

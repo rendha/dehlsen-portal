@@ -39,8 +39,8 @@
 {% for c in extra.collections.top %}<tr><td>{{ c.customer }}</td><td>{{ c.person }}</td><td>{{ c.region }}</td><td class="r">&#8377;{{ c.got }}</td><td class="r">&#8377;{{ c.net }}</td><td class="r neg"><b>&#8377;{{ c.left }}</b></td></tr>{% endfor %}
 </tbody></table></div>{% endif %}
 
-{% if extra.margins %}<h2 style="color:#b02a1c;border-color:#e8a39b">H. Quotations given below the calculated price</h2><div class="tablebox"><table><thead><tr><th>Quotation</th><th>Quoted by</th><th class="r">Calculated</th><th class="r">Their value</th><th class="r">Margin was</th><th class="r">Margin now</th></tr></thead><tbody>
-{% for r in extra.margins %}<tr style="color:#b02a1c"><td><b>{{ r.offer_no }}</b><br>{{ r.client }}</td><td>{{ r.person }}</td><td class="r">&#8377;{{ r.calculated_value|floatformat:0 }}</td><td class="r"><b>&#8377;{{ r.their_value|floatformat:0 }}</b></td><td class="r">&#8377;{{ r.was_amount|floatformat:0 }} ({{ r.was_percent|floatformat:"-1" }}%)</td><td class="r"><b>&#8377;{{ r.now_amount|floatformat:0 }} ({{ r.now_percent|floatformat:"-1" }}%)</b>{% if r.loss %} LOSS{% endif %}</td></tr>{% endfor %}
+{% if extra.margins %}<h2 style="color:var(--t-b02a1c,#b02a1c);border-color:var(--l-e8a39b,#e8a39b)">H. Quotations given below the calculated price</h2><div class="tablebox"><table><thead><tr><th>Quotation</th><th>Quoted by</th><th class="r">Calculated</th><th class="r">Their value</th><th class="r">Margin was</th><th class="r">Margin now</th></tr></thead><tbody>
+{% for r in extra.margins %}<tr style="color:var(--t-b02a1c,#b02a1c)"><td><b>{{ r.offer_no }}</b><br>{{ r.client }}</td><td>{{ r.person }}</td><td class="r">&#8377;{{ r.calculated_value|floatformat:0 }}</td><td class="r"><b>&#8377;{{ r.their_value|floatformat:0 }}</b></td><td class="r">&#8377;{{ r.was_amount|floatformat:0 }} ({{ r.was_percent|floatformat:"-1" }}%)</td><td class="r"><b>&#8377;{{ r.now_amount|floatformat:0 }} ({{ r.now_percent|floatformat:"-1" }}%)</b>{% if r.loss %} LOSS{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% endif %}
 <h2 style="margin-top:34px">Quotation report</h2>
 {% endif %}

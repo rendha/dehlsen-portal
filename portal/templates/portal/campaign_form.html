@@ -3,7 +3,7 @@
 {% block body %}<div class="app">
 <div class="top"><div><h1>{% if obj %}Edit campaign{% else %}New campaign{% endif %}</h1><small>Leads can then be marked as coming from it</small></div><a class="pill" href="{% url 'campaign_list' %}">&lsaquo; Back</a></div>
 <div class="card" style="max-width:560px;margin:auto">
-{% if error %}<p style="color:#b02f2f;font-weight:700;margin:0 0 8px">{{ error }}</p>{% endif %}
+{% if error %}<p style="color:var(--t-b02f2f,#b02f2f);font-weight:700;margin:0 0 8px">{{ error }}</p>{% endif %}
 <form method="post">{% csrf_token %}
 <label for="cn">Campaign name *</label><input id="cn" name="name" value="{{ v.name }}" maxlength="120" required placeholder="e.g. Onam offer, Instagram Dec, Mavoor Road hoarding">
 <label for="ch">Where it ran *</label><select id="ch" name="channel">{% for k, t in channels %}<option value="{{ k }}" {% if v.channel == k %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>

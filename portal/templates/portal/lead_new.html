@@ -3,16 +3,16 @@
 {% block head %}<style>
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}
 .seg.two{grid-template-columns:repeat(2,1fr)}
-.seg input{display:none}.seg label{margin:0;text-align:center;border:2px solid var(--line);border-radius:12px;padding:11px 6px;cursor:pointer;background:#fff;color:var(--ink);font-weight:600}
-.seg input:checked+label.cold{background:#e8f1fb;border-color:#3B73B9;color:#2a5a95}
-.seg input:checked+label.medium{background:#fff3e0;border-color:#E8730C;color:#b35a08}
-.seg input:checked+label.hot{background:#fde8e8;border-color:#d64545;color:#b02f2f}
-.seg input:checked+label.plain{background:#eef3fa;border-color:var(--blue);color:var(--blue)}
+.seg input{display:none}.seg label{margin:0;text-align:center;border:2px solid var(--line);border-radius:12px;padding:11px 6px;cursor:pointer;background:var(--b-ffffff,#ffffff);color:var(--ink);font-weight:600}
+.seg input:checked+label.cold{background:var(--b-e8f1fb,#e8f1fb);border-color:#3B73B9;color:var(--t-2a5a95,#2a5a95)}
+.seg input:checked+label.medium{background:var(--b-fff3e0,#fff3e0);border-color:#E8730C;color:var(--t-b35a08,#b35a08)}
+.seg input:checked+label.hot{background:var(--b-fde8e8,#fde8e8);border-color:#d64545;color:var(--t-b02f2f,#b02f2f)}
+.seg input:checked+label.plain{background:var(--b-eef3fa,#eef3fa);border-color:var(--blue);color:var(--blue)}
 #subdet>summary::-webkit-details-marker,#vbox>summary::-webkit-details-marker{display:none}
 </style>{% endblock %}
 {% block body %}<div class="app">
 <div class="top"><div><h1>{% if editing %}Edit lead{% else %}Add a lead{% endif %}</h1><small>Who to call or visit, and how important</small></div><a class="pill" href="{% url 'leads' %}">&lsaquo; Back</a></div>
-{% if not editing %}<details class="card" id="vbox" style="max-width:560px;margin:0 auto 14px;padding:0;background:#f3f8ff;border:1px solid #cfe0f5">
+{% if not editing %}<details class="card" id="vbox" style="max-width:560px;margin:0 auto 14px;padding:0;background:var(--b-f3f8ff,#f3f8ff);border:1px solid var(--l-cfe0f5,#cfe0f5)">
 <summary style="list-style:none;cursor:pointer;padding:12px 16px;font-weight:700;color:var(--blue)">&#127908; Fill by speaking or typing</summary>
 <div style="padding:0 16px 14px">
 <textarea id="vt" rows="2" placeholder="e.g. New lead Sameer, 9876543210, Feroke, 5 kW, hot, give it to Hari"></textarea>
@@ -78,10 +78,10 @@
 <label>Campaign lead</label>
 <div class="seg two"><input type="radio" name="has_camp" id="cm1" value="1" {% if values.campaign_name %}checked{% endif %}><label class="plain" for="cm1">Yes</label><input type="radio" name="has_camp" id="cm0" value="0" {% if not values.campaign_name %}checked{% endif %}><label class="plain" for="cm0">No</label></div>
 <div id="cpw" style="display:none"><input id="camp" name="campaign_name" value="{{ values.campaign_name }}" maxlength="120" list="camplist" placeholder="Pick or type the campaign" autocomplete="off"><datalist id="camplist">{% for c in campaign_names %}<option value="{{ c }}">{% endfor %}</datalist></div>
-<details id="subdet" style="margin:14px 0 4px"><summary style="list-style:none;cursor:pointer;text-align:center;border:2px solid var(--blue);border-radius:12px;padding:12px;font-weight:700;color:var(--blue);background:#fff">&#128193; Documents</summary>
-<div style="margin-top:8px"><div id="subbox" style="background:#f3f8ff;border:1px solid #cfe0f5;border-radius:12px;padding:4px 14px;margin:0 0 12px">
+<details id="subdet" style="margin:14px 0 4px"><summary style="list-style:none;cursor:pointer;text-align:center;border:2px solid var(--blue);border-radius:12px;padding:12px;font-weight:700;color:var(--blue);background:var(--b-ffffff,#ffffff)">&#128193; Documents</summary>
+<div style="margin-top:8px"><div id="subbox" style="background:var(--b-f3f8ff,#f3f8ff);border:1px solid var(--l-cfe0f5,#cfe0f5);border-radius:12px;padding:4px 14px;margin:0 0 12px">
 <div id="subttl" style="font-weight:700;color:var(--blue);padding:10px 0 4px">MNRE checklist</div>
-<style>#subbox{counter-reset:sn}.sr{counter-increment:sn}.sr .h>span::before{content:counter(sn) ". ";color:var(--blue);font-weight:700}.sr{border-top:1px solid #dce8f6;padding:9px 0}.sr .h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:var(--ink)}.sr .h small{color:var(--mut);font-size:12.5px;margin-right:auto;text-align:right;flex:1}.sp{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--blue);background:#fff;color:var(--blue);font-size:20px;line-height:1;font-weight:700;cursor:pointer;padding:0}.sr .sv{margin-top:6px}.sr .sv input{margin:0}</style>
+<style>#subbox{counter-reset:sn}.sr{counter-increment:sn}.sr .h>span::before{content:counter(sn) ". ";color:var(--blue);font-weight:700}.sr{border-top:1px solid var(--l-dce8f6,#dce8f6);padding:9px 0}.sr .h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:var(--ink)}.sr .h small{color:var(--mut);font-size:12.5px;margin-right:auto;text-align:right;flex:1}.sp{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--blue);background:var(--b-ffffff,#ffffff);color:var(--blue);font-size:20px;line-height:1;font-weight:700;cursor:pointer;padding:0}.sr .sv{margin-top:6px}.sr .sv input{margin:0}</style>
 <div class="sr"><div class="h"><span>Contact number</span><small id="sm-phone"></small><button type="button" class="sp" id="sp-phone">+</button></div></div>
 <div class="sr"><div class="h"><span>Electricity bill</span><small id="sm-bill">{% if bills %}Added{% endif %}</small><button type="button" class="sp" id="sp-bill" style="{% if bills %}display:none{% endif %}">+</button></div></div>
 <div class="sr"><div class="h"><span>Google map location</span><small id="sm-map"></small><button type="button" class="sp" id="sp-map">+</button></div></div>
@@ -93,7 +93,7 @@
 <div class="sr fo"><div class="h"><span>Job status</span><button type="button" class="sp" data-open="sv-job">+</button></div><div class="sv" id="sv-job" style="{% if not sub.job %}display:none{% endif %}"><input name="sub_job" value="{{ sub.job }}" maxlength="120" list="joblist" placeholder="e.g. Government, Private, Business, Retired" autocomplete="off"><datalist id="joblist"><option value="Government"><option value="Private"><option value="Business"><option value="Self-employed"><option value="Retired"><option value="Not working"></datalist></div></div>
 <div class="sr"><div class="h"><span>Email</span><button type="button" class="sp" data-open="sv-email">+</button></div><div class="sv" id="sv-email" style="{% if not sub.email %}display:none{% endif %}"><input name="sub_email" type="email" value="{{ sub.email }}" maxlength="120" placeholder="name@example.com"></div></div>
 {% include "portal/_subsidy_photo.html" with key="tax" label="Land tax receipt" ids=doc_ids.tax full=1 %}
-<div style="display:flex;gap:8px;align-items:center;padding:12px 0 6px;border-top:1px solid #dce8f6"><select id="shl" style="width:auto;margin:0"><option value="ml">Malayalam</option><option value="en">English</option></select><button type="button" class="btn w" id="shb" style="margin:0;flex:1">Share the list with the customer</button></div>
+<div style="display:flex;gap:8px;align-items:center;padding:12px 0 6px;border-top:1px solid var(--l-dce8f6,#dce8f6)"><select id="shl" style="width:auto;margin:0"><option value="ml">Malayalam</option><option value="en">English</option></select><button type="button" class="btn w" id="shb" style="margin:0;flex:1">Share the list with the customer</button></div>
 <small id="shm" style="display:block;color:var(--mut);padding-bottom:8px"></small>
 </div></div></details>
 <small style="display:block;color:var(--mut);margin:2px 0 6px">Pick the dates the steps must be done by. Each makes a task and phone alerts for whoever handles it.</small>

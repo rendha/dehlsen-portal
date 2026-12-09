@@ -1,10 +1,10 @@
 {% extends "portal/base.html" %}
 {% block title %}Master data · Dehlsen Energy{% endblock %}
 {% block head %}<style>
-.wrap{overflow:auto;background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(30,50,80,.07);max-height:75vh}
+.wrap{overflow:auto;background:var(--b-ffffff,#ffffff);border-radius:14px;box-shadow:0 2px 8px rgba(30,50,80,.07);max-height:75vh}
 table.m{border-collapse:collapse;font-size:12.5px;min-width:100%}table.m th{position:sticky;top:0;background:#1a56b0;color:#fff;text-align:left;padding:8px 10px;white-space:nowrap}
-table.m td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}table.m tr:hover td{background:#f4f8ff}
-table.m td:first-child,table.m th:first-child{position:sticky;left:0;background:#fff}table.m th:first-child{background:#1a56b0}
+table.m td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}table.m tr:hover td{background:var(--b-f4f8ff,#f4f8ff)}
+table.m td:first-child,table.m th:first-child{position:sticky;left:0;background:var(--b-ffffff,#ffffff)}table.m th:first-child{background:#1a56b0}
 </style>{% endblock %}
 {% block body %}<div class="app" style="max-width:none">
 <div class="top"><div><h1>Master data</h1><small>Every customer with details, dates and money &middot; {{ total }} customers</small></div><a class="pill" href="{% url 'progress' %}">&lsaquo; Project progress</a></div>

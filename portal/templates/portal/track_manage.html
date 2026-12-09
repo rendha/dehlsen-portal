@@ -1,17 +1,17 @@
 {% extends "portal/base.html" %}
 {% block title %}Customer page - {{ w.name }}{% endblock %}
 {% block head %}<style>
-.sec{background:#fff;border-radius:14px;padding:12px 14px;margin:10px 0;box-shadow:0 2px 8px rgba(30,50,80,.07)}.sec h2{margin:0 0 8px;font-size:15px}
+.sec{background:var(--b-ffffff,#ffffff);border-radius:14px;padding:12px 14px;margin:10px 0;box-shadow:0 2px 8px rgba(30,50,80,.07)}.sec h2{margin:0 0 8px;font-size:15px}
 .row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.row:last-child{border:0}.row span{flex:1}.row input{width:160px;margin:0}
-.tag{font-size:11px;border-radius:999px;padding:2px 9px;background:#eef3fa;color:var(--blue);font-weight:600}.tag.done{background:#e3f5ea;color:var(--green)}.tag.late{background:#fdecea;color:#b02a1c}
-.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.wa{display:inline-block;background:#25D366;color:#fff;border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:700}.wa.off{background:#b9c3cf;pointer-events:none}
-.link{word-break:break-all;background:#f3f6fb;border-radius:8px;padding:8px 10px;font-size:12px}
+.tag{font-size:11px;border-radius:999px;padding:2px 9px;background:var(--b-eef3fa,#eef3fa);color:var(--blue);font-weight:600}.tag.done{background:var(--b-e3f5ea,#e3f5ea);color:var(--green)}.tag.late{background:var(--b-fdecea,#fdecea);color:var(--t-b02a1c,#b02a1c)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.wa{display:inline-block;background:#25D366;color:#fff;border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:700}.wa.off{background:var(--b-b9c3cf,#b9c3cf);pointer-events:none}
+.link{word-break:break-all;background:var(--b-f3f6fb,#f3f6fb);border-radius:8px;padding:8px 10px;font-size:12px}
 </style>{% endblock %}
 {% block body %}<div class="app">
 <div class="top"><div><h1>Customer page</h1><small>{{ w.name }}{% if w.project_id %} &middot; {{ w.project_id }}{% endif %}{% if w.kw %} &middot; {{ w.kw }} kW{% endif %}</small></div><a class="pill" href="{% url 'progress_detail' w.id %}">&lsaquo; Project</a></div>
 {% for m in messages %}<div class="note" style="margin-bottom:8px">{{ m }}</div>{% endfor %}
 <form method="post" class="sec">{% csrf_token %}<h2>Planned dates the customer will see</h2>
-{% for s in steps %}<div class="row"><span>{{ s.label }}</span>{% if s.done %}<span class="tag done">Done</span>{% elif s.state == "late" %}<span class="tag late">Date passed</span>{% endif %}{% if s.doc %}<small style="color:#888;margin-right:6px">Anupama</small>{% endif %}<input type="date" name="plan_{{ s.key }}" value="{{ s.planned|date:'Y-m-d' }}"{% if s.locked %} disabled title="Set by {% if s.doc %}Anupama{% else %}the project team{% endif %}"{% endif %}></div>{% endfor %}
+{% for s in steps %}<div class="row"><span>{{ s.label }}</span>{% if s.done %}<span class="tag done">Done</span>{% elif s.state == "late" %}<span class="tag late">Date passed</span>{% endif %}{% if s.doc %}<small style="color:var(--t-888888,#888888);margin-right:6px">Anupama</small>{% endif %}<input type="date" name="plan_{{ s.key }}" value="{{ s.planned|date:'Y-m-d' }}"{% if s.locked %} disabled title="Set by {% if s.doc %}Anupama{% else %}the project team{% endif %}"{% endif %}></div>{% endfor %}
 <small style="color:var(--mut)">A step is marked done by the project stage ticks (site estimation, feasibility, material dispatched, structure, panel, electrical, inverter, KSEB inspection, commissioning, documents handed over). Leave a date empty to hide it.</small>
 <div class="btns"><button class="btn" type="submit">Save dates</button></div></form>
 <div class="sec"><h2>Send to the customer</h2>

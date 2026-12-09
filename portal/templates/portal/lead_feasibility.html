@@ -3,17 +3,17 @@
 {% block head %}<style>
 .cp{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:9px 0;font-size:14px}
 .cp:first-of-type{border-top:0}.cp small{display:block;color:var(--mut);font-size:12px}
-.cp button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--blue);white-space:nowrap}
+.cp button{border:1px solid var(--line);background:var(--b-ffffff,#ffffff);border-radius:9px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--blue);white-space:nowrap}
 .go{display:block;text-align:center;background:var(--blue);color:#fff;border-radius:12px;padding:14px;font-weight:700;text-decoration:none;font-size:16px}
 .seg2{display:flex;gap:8px}.seg2 label{flex:1;margin:0}.seg2 input{display:none}
-.seg2 span{display:block;text-align:center;border:1px solid var(--line);border-radius:10px;padding:11px 6px;font-weight:700;background:#fff;cursor:pointer}
-.seg2 input:checked+span.okk{background:#e3f5ea;border-color:#2e9e5b;color:#1f7a43}.seg2 input:checked+span.bad{background:#fde8e8;border-color:#d64545;color:#b02f2f}
+.seg2 span{display:block;text-align:center;border:1px solid var(--line);border-radius:10px;padding:11px 6px;font-weight:700;background:var(--b-ffffff,#ffffff);cursor:pointer}
+.seg2 input:checked+span.okk{background:var(--b-e3f5ea,#e3f5ea);border-color:#2e9e5b;color:var(--t-1f7a43,#1f7a43)}.seg2 input:checked+span.bad{background:var(--b-fde8e8,#fde8e8);border-color:#d64545;color:var(--t-b02f2f,#b02f2f)}
 </style>{% endblock %}
 {% block body %}<div class="app">
 <div class="top"><div><h1>Check feasibility</h1><small>{{ lead.customer_name }}{% if lead.area %} &middot; {{ lead.area }}{% endif %}</small></div><a class="pill" href="{% url 'leads' %}">&lsaquo; Back</a></div>
 <div class="card" style="max-width:560px;margin:auto">
 <a class="go" href="{{ site_url }}" target="_blank" rel="noopener">Open the government site &#8599;</a>
-<a class="go" href="{{ bill_url }}" target="_blank" rel="noopener" style="background:#fff;color:var(--blue);border:2px solid var(--blue);margin-top:8px">View the electricity bill &#8599;</a>
+<a class="go" href="{{ bill_url }}" target="_blank" rel="noopener" style="background:var(--b-ffffff,#ffffff);color:var(--blue);border:2px solid var(--blue);margin-top:8px">View the electricity bill &#8599;</a>
 <p style="color:var(--mut);font-size:13px;margin:10px 0 4px">Tap a copy button to copy a detail, then paste it on the site. Come back here and note the result.</p>
 <div class="cp"><span>{{ lead.customer_name }}<small>Customer name</small></span><button type="button" data-c="{{ lead.customer_name }}">Copy</button></div>
 {% if lead.phone %}<div class="cp"><span>{{ lead.phone }}<small>Phone</small></span><button type="button" data-c="{{ lead.phone }}">Copy</button></div>{% endif %}
@@ -21,7 +21,7 @@
 {% if lead.map_url %}<div class="cp"><span>Map location<small>Google Maps link</small></span><button type="button" data-c="{{ lead.map_url }}">Copy</button></div>{% endif %}
 <form method="post" style="margin-top:14px">{% csrf_token %}
 <label for="cn">KSEB consumer number</label><input id="cn" name="consumer_no" value="{{ lead.consumer_no }}" maxlength="30" placeholder="From the customer's electricity bill">
-{% if has_bill %}<button type="button" class="mini" id="rd" data-url="{% url 'ai_bill' lead.id %}" style="margin-top:6px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;color:var(--blue);cursor:pointer">Read it from the bill photo</button> <small id="rdm" style="color:var(--mut)"></small>
+{% if has_bill %}<button type="button" class="mini" id="rd" data-url="{% url 'ai_bill' lead.id %}" style="margin-top:6px;border:1px solid var(--line);background:var(--b-ffffff,#ffffff);border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;color:var(--blue);cursor:pointer">Read it from the bill photo</button> <small id="rdm" style="color:var(--mut)"></small>
 {% else %}<small style="color:var(--mut);display:block;margin-top:4px">Add the electricity bill photo on the lead (Edit lead / add bill) and Dehlsen Bot can read the number for you.</small>{% endif %}
 <label>Result on the site</label>
 <div class="seg2">{% for v, t in choices %}<label><input type="radio" name="feas_status" value="{{ v }}" {% if lead.feas_status == v %}checked{% endif %}><span class="{% if v == 'ok' %}okk{% else %}bad{% endif %}">{{ t }}</span></label>{% endfor %}</div>

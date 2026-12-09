@@ -2,14 +2,14 @@
 {% block title %}Customers - Dehlsen Energy{% endblock %}
 {% block head %}<style>
 .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:0 0 14px}@media(min-width:760px){.cards{grid-template-columns:repeat(4,1fr)}}
-.cards .c{background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 2px 10px rgba(30,50,80,.06)}.cards .c small{color:var(--mut);display:block}.cards .c b{font-size:19px}
-.cards .c.r b{color:var(--red)}.cards .c.a b{color:#b36b00}
+.cards .c{background:var(--b-ffffff,#ffffff);border-radius:14px;padding:12px 14px;box-shadow:0 2px 10px rgba(30,50,80,.06)}.cards .c small{color:var(--mut);display:block}.cards .c b{font-size:19px}
+.cards .c.r b{color:var(--red)}.cards .c.a b{color:var(--t-b36b00,#b36b00)}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.bar input{margin:0;flex:1;min-width:180px}.bar select{width:auto;margin:0}.bar button{width:auto}
 table.t{width:100%;border-collapse:collapse;font-size:14px}.t th{text-align:left;color:var(--mut);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:2px solid var(--line)}
 .t td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}.t td.n,.t th.n{text-align:right;white-space:nowrap}.t a{color:var(--blue);text-decoration:none;font-weight:600}
-.scroll{overflow-x:auto}.msg{border-radius:12px;padding:10px 14px;margin:0 0 12px;background:#e9f7ee;border:1px solid #bfe3cc}.msg.error{background:#fde8e8;border-color:#f3c3c3}
-.tag.a{background:#fff1d6;color:#b36b00}.inl{display:inline}.mini{border:0;border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer;color:#fff}
-.mini.g{background:var(--green)}.mini.r{background:var(--red)}.pbar{height:6px;background:#e8eef6;border-radius:4px;margin-top:4px;min-width:70px}.pbar i{display:block;height:6px;background:var(--green);border-radius:4px}
+.scroll{overflow-x:auto}.msg{border-radius:12px;padding:10px 14px;margin:0 0 12px;background:var(--b-e9f7ee,#e9f7ee);border:1px solid var(--l-bfe3cc,#bfe3cc)}.msg.error{background:var(--b-fde8e8,#fde8e8);border-color:var(--l-f3c3c3,#f3c3c3)}
+.tag.a{background:var(--b-fff1d6,#fff1d6);color:var(--t-b36b00,#b36b00)}.inl{display:inline}.mini{border:0;border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer;color:#fff}
+.mini.g{background:var(--green)}.mini.r{background:var(--red)}.pbar{height:6px;background:var(--b-e8eef6,#e8eef6);border-radius:4px;margin-top:4px;min-width:70px}.pbar i{display:block;height:6px;background:var(--green);border-radius:4px}
 </style>{% endblock %}
 {% block body %}<div class="app">
 <div class="top"><div><h1>Customers</h1><small>What every customer paid and still owes &middot; money received is confirmed by Accounts</small></div><a class="pill" href="{% url 'accounts_home' %}">&lsaquo; Accounts</a></div>

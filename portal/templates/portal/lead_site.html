@@ -18,7 +18,7 @@
 {% if bills %}<div class="ph">{% for pid in bills %}<div><a href="{% url 'lead_photo' lead.id pid %}" target="_blank"><img src="{% url 'lead_photo' lead.id pid %}" alt=""></a><label><input type="checkbox" name="delete" value="{{ pid }}">remove</label></div>{% endfor %}</div>{% endif %}
 <input type="file" name="bill" accept="image/*" multiple>
 <small style="color:var(--mut)">Take a photo of the customer's electricity bill (it is kept separate from the roof photos).</small>
-{% if bills %}<div id="rb" style="margin:8px 0 12px;padding:10px;border-radius:12px;background:#f3f8ff;border:1px solid #cfe0f5">
+{% if bills %}<div id="rb" style="margin:8px 0 12px;padding:10px;border-radius:12px;background:var(--b-f3f8ff,#f3f8ff);border:1px solid var(--l-cfe0f5,#cfe0f5)">
 <button type="button" class="btn w auto" id="rb-go" data-url="{% url 'ai_bill' lead.id %}" style="padding:8px 14px">&#10024; Read the bill</button>
 <small id="rb-msg" style="display:block;color:var(--mut);margin-top:6px">Dehlsen Bot reads the saved bill photo. Check every number against the bill.</small>
 <div id="rb-rows" style="font-size:14px;margin-top:6px"></div>

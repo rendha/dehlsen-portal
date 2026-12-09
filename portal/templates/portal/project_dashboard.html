@@ -2,17 +2,17 @@
 {% block title %}Project dashboard · Dehlsen Energy{% endblock %}
 {% block head %}<style>
 .k{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0}
-.k div{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 2px 8px rgba(30,50,80,.07)}.k b{display:block;font-size:22px}.k small{color:var(--mut);font-size:11px}
-.k div.bad b{color:#b02a1c}.k div.warn b{color:#b35a08}
-.pn{background:#fff;border-radius:14px;padding:12px 14px;margin:10px 0;box-shadow:0 2px 8px rgba(30,50,80,.07);overflow-x:auto}.pn h2{margin:0 0 6px;font-size:15px}
+.k div{background:var(--b-ffffff,#ffffff);border-radius:12px;padding:10px 12px;box-shadow:0 2px 8px rgba(30,50,80,.07)}.k b{display:block;font-size:22px}.k small{color:var(--mut);font-size:11px}
+.k div.bad b{color:var(--t-b02a1c,#b02a1c)}.k div.warn b{color:var(--t-b35a08,#b35a08)}
+.pn{background:var(--b-ffffff,#ffffff);border-radius:14px;padding:12px 14px;margin:10px 0;box-shadow:0 2px 8px rgba(30,50,80,.07);overflow-x:auto}.pn h2{margin:0 0 6px;font-size:15px}
 .pn table{width:100%;border-collapse:collapse;font-size:13px}.pn td,.pn th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}.pn td.r,.pn th.r{text-align:right}
-.bar{height:8px;background:#e8edf3;border-radius:4px;min-width:60px}.bar i{display:block;height:8px;background:var(--blue);border-radius:4px}
+.bar{height:8px;background:var(--b-e8edf3,#e8edf3);border-radius:4px;min-width:60px}.bar i{display:block;height:8px;background:var(--blue);border-radius:4px}
 .nav{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:10px 0 14px}@media(min-width:760px){.nav{grid-template-columns:repeat(3,1fr)}}
-.nav a{display:block;text-align:center;background:#fff;border-radius:18px;padding:22px 14px;text-decoration:none;color:var(--ink);box-shadow:0 4px 16px rgba(30,50,80,.08);border:2px solid transparent;transition:.15s}.nav a:hover{transform:translateY(-3px)}.nav a>span:last-child{display:block}
+.nav a{display:block;text-align:center;background:var(--b-ffffff,#ffffff);border-radius:18px;padding:22px 14px;text-decoration:none;color:var(--ink);box-shadow:0 4px 16px rgba(30,50,80,.08);border:2px solid transparent;transition:.15s}.nav a:hover{transform:translateY(-3px)}.nav a>span:last-child{display:block}
 .nav a:hover,.k a:hover{border-color:var(--blue)}.nav .ic{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;font-size:28px;color:#fff;margin:0 auto 10px}
 .nav b{display:block;font-size:18px;margin-bottom:4px}.nav small{color:var(--mut);font-size:13px}
-.k a{display:block;text-decoration:none;color:var(--ink);background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 2px 8px rgba(30,50,80,.07);border:2px solid transparent}
-.k a b{display:block;font-size:22px}.k a small{color:var(--mut);font-size:11px}.k a.bad b{color:#b02a1c}.k a.warn b{color:#b35a08}
+.k a{display:block;text-decoration:none;color:var(--ink);background:var(--b-ffffff,#ffffff);border-radius:12px;padding:10px 12px;box-shadow:0 2px 8px rgba(30,50,80,.07);border:2px solid transparent}
+.k a b{display:block;font-size:22px}.k a small{color:var(--mut);font-size:11px}.k a.bad b{color:var(--t-b02a1c,#b02a1c)}.k a.warn b{color:var(--t-b35a08,#b35a08)}
 h3.sh{margin:16px 2px 6px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
 .pn>summary{font-size:16px;font-weight:700;cursor:pointer;list-style:none;padding:2px 0}.pn>summary::-webkit-details-marker{display:none}.pn>summary::before{content:"\25B8";display:inline-block;width:18px;color:var(--blue)}.pn[open]>summary::before{content:"\25BE"}.pn[open]>summary{margin-bottom:8px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
 </style>{% endblock %}
@@ -31,8 +31,8 @@ h3.sh{margin:16px 2px 6px;font-size:13px;letter-spacing:.04em;text-transform:upp
 <div class="warn"><b>{{ loans.late }}</b><small>late or over 30 days</small></div><div class="bad"><b>{{ loans.rejected }}</b><small>rejected - decide</small></div></div>
 <div class="pn"><table><tr><th>Customer</th><th>Bank</th><th class="r">Amount</th><th>Status</th><th class="r">Days</th><th>Expected</th><th>Followed by</th></tr>
 {% for i in loans.items %}<tr><td><a href="{% url 'loan_detail' i.loan.lead_id %}"><b>{{ i.loan.lead.customer_name }}</b></a></td><td>{{ i.loan.bank|default:"-" }}</td><td class="r">{{ i.loan.amount|floatformat:0 }}</td>
-<td>{{ i.loan.get_status_display }}</td><td class="r"{% if i.slow %} style="color:#b02a1c;font-weight:700"{% endif %}>{{ i.days }}</td>
-<td{% if i.late %} style="color:#b02a1c;font-weight:700"{% endif %}>{{ i.loan.expected_on|date:"j M"|default:"-" }}</td><td>{{ i.loan.owner.first_name|default:i.loan.owner.username|default:"-" }}</td></tr>{% endfor %}</table></div>{% endif %}
+<td>{{ i.loan.get_status_display }}</td><td class="r"{% if i.slow %} style="color:var(--t-b02a1c,#b02a1c);font-weight:700"{% endif %}>{{ i.days }}</td>
+<td{% if i.late %} style="color:var(--t-b02a1c,#b02a1c);font-weight:700"{% endif %}>{{ i.loan.expected_on|date:"j M"|default:"-" }}</td><td>{{ i.loan.owner.first_name|default:i.loan.owner.username|default:"-" }}</td></tr>{% endfor %}</table></div>{% endif %}
 <h3 class="sh">Projects</h3>
 <div class="k">
 <a href="{% url 'progress' %}?tab=all"><b>{{ d.n }}</b><small>Total projects</small></a>

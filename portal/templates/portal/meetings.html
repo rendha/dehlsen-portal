@@ -22,6 +22,6 @@
 <h3 style="margin:16px 0 4px">Earlier meetings</h3>
 {% for r in past %}<a class="row" href="{% url 'meeting' r.m.pk %}"><b>{{ r.m.title }}</b> <span class="tag {% if r.m.status == 'cancelled' %}gry{% else %}grn{% endif %}">{{ r.m.get_status_display }}</span><br>
 <small>{{ r.m.date|date:"j M Y" }}{% if r.m.venue %} &middot; {{ r.m.venue }}{% endif %}</small>
-{% if r.s.total %}<div style="font-size:12px;margin-top:4px">{{ r.s.done }} of {{ r.s.total }} action items done{% if r.s.overdue %} &middot; <span style="color:#b02a1c">{{ r.s.overdue }} overdue</span>{% endif %}</div><div class="bar"><i style="width:{{ r.s.pct }}%"></i></div>{% endif %}</a>
+{% if r.s.total %}<div style="font-size:12px;margin-top:4px">{{ r.s.done }} of {{ r.s.total }} action items done{% if r.s.overdue %} &middot; <span style="color:var(--t-b02a1c,#b02a1c)">{{ r.s.overdue }} overdue</span>{% endif %}</div><div class="bar"><i style="width:{{ r.s.pct }}%"></i></div>{% endif %}</a>
 {% empty %}<div class="note">Nothing yet.</div>{% endfor %}
 </div></div>{% endblock %}

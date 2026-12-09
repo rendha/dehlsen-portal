@@ -8,7 +8,7 @@
 .kp a,.kp div{display:block;text-decoration:none;color:inherit;background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:0 2px 10px rgba(30,50,80,.07);border-left:5px solid var(--blue)}
 .kp b{display:block;font-size:26px;line-height:1.1}.kp span{font-size:12.5px;color:var(--mut)}
 .kp em{font-style:normal;font-size:12px;font-weight:700;margin-left:6px}
-.up{color:#d64545}.dn{color:#2e9e5b}
+.up{color:var(--t-d64545,#d64545)}.dn{color:var(--t-2e9e5b,#2e9e5b)}
 .kp .r{border-color:#d64545}.kp .o{border-color:#e08a1e}.kp .g{border-color:#2e9e5b}
 .bx{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(30,50,80,.07)}
 .bx h3{margin:0 0 8px;font-size:15px}
@@ -59,7 +59,7 @@ details.more summary{cursor:pointer;color:var(--blue);font-size:13px;padding:8px
 
 {% if d.feas_wait or d.feas_issue %}<div class="bx"><h3>Feasibility</h3>
 {% for x in d.feas_wait|slice:":4" %}<a class="row" href="{% url 'lead_feasibility' x.pk %}"><span>{{ x.name }}{% if x.times > 1 %} &times;{{ x.times }}{% endif %}<s>{{ x.who }}</s></span><i>visited {{ x.days }} days ago<br>not checked</i></a>{% endfor %}
-{% for x in d.feas_issue|slice:":4" %}<a class="row" href="{% url 'lead_feasibility' x.pk %}"><span>{{ x.name }}<s>{{ x.who }}{% if x.note %} &middot; {{ x.note|truncatechars:40 }}{% endif %}</s></span><i style="color:#b02f2f">not feasible</i></a>{% endfor %}
+{% for x in d.feas_issue|slice:":4" %}<a class="row" href="{% url 'lead_feasibility' x.pk %}"><span>{{ x.name }}<s>{{ x.who }}{% if x.note %} &middot; {{ x.note|truncatechars:40 }}{% endif %}</s></span><i style="color:var(--t-b02f2f,#b02f2f)">not feasible</i></a>{% endfor %}
 {% if d.feas_wait|length > 4 %}<details class="more"><summary>Show all {{ d.feas_wait_n }} waiting</summary>{% for x in d.feas_wait|slice:"4:" %}<a class="row" href="{% url 'lead_feasibility' x.pk %}"><span>{{ x.name }}<s>{{ x.who }}</s></span><i>{{ x.days }} days</i></a>{% endfor %}</details>{% endif %}</div>{% endif %}
 
 {% if d.stale %}<div class="bx"><h3>No follow-up for a week or more ({{ d.stale_n }})</h3>
