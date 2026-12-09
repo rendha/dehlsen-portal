@@ -2,7 +2,7 @@
 {% block title %}My tasks · Dehlsen Energy{% endblock %}
 {% block body %}<div class="app">
 <div class="top"><div><h1>My tasks</h1><small>{{ request.user.get_full_name|default:request.user.username }} · newest first</small></div><a class="pill" href="{% url 'task' %}">&lsaquo; Task</a></div>
-<div class="card"><h3 style="margin-top:0">Phone alerts</h3>
+<div class="card" id="palerts"><h3 style="margin-top:0">Phone alerts</h3>
 {% if push_on %}<p style="color:var(--mut);margin-top:0" id="pstate">{% if has_phone %}Alerts are on for a phone you used before. You can turn them on for this phone too.{% else %}Get a buzz on this phone when a task is given to you, even when the app is closed.{% endif %}</p>
 <button class="btn auto" id="pbtn" type="button">Turn on alerts on this phone</button>
 <button class="btn w auto" id="ptest" type="button" style="display:none">Send a test alert</button>
@@ -41,7 +41,7 @@
   navigator.serviceWorker.ready.then(function (reg) {          // already on for this phone: hide the "turn on" button, keep only the test button
     return reg.pushManager.getSubscription();
   }).then(function (sub) {
-    if (sub && Notification.permission === "granted") { btn.style.display = "none"; test.style.display = "inline-block"; state.textContent = "Alerts are on for this phone."; try { if (localStorage.getItem("dh_push_tested") === "1") { test.style.display = "none"; state.textContent = "Alerts are working on this phone."; } } catch (e) {} }
+    if (sub && Notification.permission === "granted") { btn.style.display = "none"; test.style.display = "inline-block"; state.textContent = "Alerts are on for this phone."; document.getElementById("palerts").style.display = "none"; try { if (localStorage.getItem("dh_push_tested") === "1") { test.style.display = "none"; state.textContent = "Alerts are working on this phone."; document.getElementById("palerts").style.display = "none"; } } catch (e) {} }
   }).catch(function () {});
   test.onclick = function () { fetch("{% url 'push_test' %}", { method: "POST", headers: { "X-CSRFToken": csrf } }).then(function (r) { return r.json(); }).then(function (d) { if (d.sent) { try { localStorage.setItem("dh_push_tested", "1"); } catch (e) {} test.style.display = "none"; state.textContent = "Alerts are working on this phone."; }
       else { state.textContent = "No alert could be sent. " + (d.why || ""); } }); };
