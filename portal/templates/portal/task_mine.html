@@ -2,18 +2,18 @@
 {% block title %}My tasks · Dehlsen Energy{% endblock %}
 {% block body %}<div class="app">
 <div class="top"><div><h1>My tasks</h1><small>{{ request.user.get_full_name|default:request.user.username }} · newest first</small></div><a class="pill" href="{% url 'task' %}">&lsaquo; Task</a></div>
-<div class="card list">
-{% for r in mine %}<div class="it"><span class="dot" style="background:{{ r.color }}"></span>
-<div style="flex:1"><a href="{{ r.url }}"><b{% if not r.done %} style="color:{{ r.color }}"{% endif %}>{{ r.type }}</b></a><small>{% if r.self %}given by me to myself{% else %}from {{ r.by }}{% endif %} · added {{ r.added }}</small>{% if r.details %}<small> · {{ r.details|truncatechars:70 }}</small>{% endif %}<br><span class="tag{% if r.overdue %} r{% endif %}">{{ r.due }} · {{ r.left }}</span></div>
-<form method="post" action="{% url 'task_done' r.id %}" style="margin:0">{% csrf_token %}<button class="btn g auto" style="padding:8px 12px" type="submit">Mark done</button></form></div>
-{% empty %}<p style="color:var(--mut);margin:0">Nothing waiting for you. 🎉</p>{% endfor %}</div>
-
 <div class="card"><h3 style="margin-top:0">Phone alerts</h3>
 {% if push_on %}<p style="color:var(--mut);margin-top:0" id="pstate">{% if has_phone %}Alerts are on for a phone you used before. You can turn them on for this phone too.{% else %}Get a buzz on this phone when a task is given to you, even when the app is closed.{% endif %}</p>
 <button class="btn auto" id="pbtn" type="button">Turn on alerts on this phone</button>
 <button class="btn w auto" id="ptest" type="button" style="display:none">Send a test alert</button>
 <p style="color:var(--mut);font-size:12px;margin-bottom:0">iPhone: first add this website to the Home Screen (Share, then Add to Home Screen) and open it from there.</p>
 {% else %}<p style="color:var(--mut);margin:0">Phone alerts are not switched on for this website yet (the owner sets two keys once). The red number and WhatsApp work already.</p>{% endif %}</div>
+<div class="card list">
+{% for r in mine %}<div class="it"><span class="dot" style="background:{{ r.color }}"></span>
+<div style="flex:1"><a href="{{ r.url }}"><b{% if not r.done %} style="color:{{ r.color }}"{% endif %}>{{ r.type }}</b></a><small>{% if r.self %}given by me to myself{% else %}from {{ r.by }}{% endif %} · added {{ r.added }}</small>{% if r.details %}<small> · {{ r.details|truncatechars:70 }}</small>{% endif %}<br><span class="tag{% if r.overdue %} r{% endif %}">{{ r.due }} · {{ r.left }}</span></div>
+<form method="post" action="{% url 'task_done' r.id %}" style="margin:0">{% csrf_token %}<button class="btn g auto" style="padding:8px 12px" type="submit">Mark done</button></form></div>
+{% empty %}<p style="color:var(--mut);margin:0">Nothing waiting for you. 🎉</p>{% endfor %}</div>
+
 
 {% if given %}<div class="card list"><h3 style="margin-top:0">Tasks I gave</h3>
 {% for r in given %}<div class="it {% if r.done %}dim{% endif %}"><span class="dot" style="background:{% if r.done %}#9aa5b4{% else %}{{ r.color }}{% endif %}"></span>
@@ -38,6 +38,12 @@
       }).then(function (r) { if (r.ok) { state.textContent = "Alerts are on for this phone."; btn.style.display = "none"; test.style.display = "inline-block"; } else { state.textContent = "Could not save the alert. Try again."; } });
     }).catch(function () { state.textContent = "Could not turn on alerts on this phone."; });
   };
-  test.onclick = function () { fetch("{% url 'push_test' %}", { method: "POST", headers: { "X-CSRFToken": csrf } }).then(function (r) { return r.json(); }).then(function (d) { state.textContent = d.sent ? "Test alert sent." : "No alert could be sent."; }); };
+  navigator.serviceWorker.ready.then(function (reg) {          // already on for this phone: hide the "turn on" button, keep only the test button
+    return reg.pushManager.getSubscription();
+  }).then(function (sub) {
+    if (sub && Notification.permission === "granted") { btn.style.display = "none"; test.style.display = "inline-block"; state.textContent = "Alerts are on for this phone."; try { if (localStorage.getItem("dh_push_tested") === "1") { test.style.display = "none"; state.textContent = "Alerts are working on this phone."; } } catch (e) {} }
+  }).catch(function () {});
+  test.onclick = function () { fetch("{% url 'push_test' %}", { method: "POST", headers: { "X-CSRFToken": csrf } }).then(function (r) { return r.json(); }).then(function (d) { if (d.sent) { try { localStorage.setItem("dh_push_tested", "1"); } catch (e) {} test.style.display = "none"; state.textContent = "Alerts are working on this phone."; }
+      else { state.textContent = "No alert could be sent. " + (d.why || ""); } }); };
 })();
 </script>{% endif %}{% endblock %}

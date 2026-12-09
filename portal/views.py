@@ -1476,8 +1476,30 @@ def push_subscribe(request):
 
 @require_POST
 def push_test(request):
-    sent = notify.send_push(request.user, "Dehlsen test alert", "Phone alerts are working.", reverse("task_mine"))
-    return JsonResponse({"sent": sent})
+    """Sends a test alert to every phone of this person and says WHY when nothing could be sent."""
+    if not notify.push_enabled():
+        return JsonResponse({"sent": 0, "why": "The alert keys (VAPID) are not set on the server."})
+    try:
+        from pywebpush import WebPushException, webpush
+    except ImportError:
+        return JsonResponse({"sent": 0, "why": "The alert library (pywebpush) is not installed on the server."})
+    subs = list(PushSubscription.objects.filter(user=request.user))
+    if not subs:
+        return JsonResponse({"sent": 0, "why": "No phone or computer is saved for you yet. Tap 'Turn on alerts' first."})
+    payload = json.dumps({"title": "Dehlsen test alert", "body": "Phone alerts are working.", "url": reverse("task_mine")})
+    claims = {"sub": os.environ.get("VAPID_EMAIL", "mailto:admin@example.com")}
+    sent, errors = 0, []
+    for sub in subs:
+        try:
+            webpush(subscription_info={"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}}, data=payload,
+                    vapid_private_key=os.environ["VAPID_PRIVATE_KEY"], vapid_claims=dict(claims), timeout=8)
+            sent += 1
+        except WebPushException as error:
+            status = getattr(getattr(error, "response", None), "status_code", None)
+            errors.append("%s %s" % (status or "", str(error)[:160]))
+        except Exception as error:
+            errors.append("%s: %s" % (type(error).__name__, str(error)[:160]))
+    return JsonResponse({"sent": sent, "saved": len(subs), "why": " | ".join(errors[:2])})
 
 
 @login_not_required
@@ -1525,7 +1547,8 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data.json(); } catch (err) { d = { title: "Dehlsen", body: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.title || "Dehlsen", {
-    body: d.body || "", icon: "/static/portal/icon-192.png", badge: "/static/portal/icon-192.png", data: { url: d.url || "/task/mine/" } }));
+    body: d.body || "", icon: "/static/portal/icon-192.png", badge: "/static/portal/icon-192.png", data: { url: d.url || "/task/mine/" },
+    requireInteraction: true, vibrate: [200, 100, 200], timestamp: Date.now() }));      // stays on screen until it is tapped or swiped away (Android / computer); the phone decides how it pops up
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

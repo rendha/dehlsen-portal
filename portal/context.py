@@ -6,7 +6,14 @@ def portal(request):
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
         return {"task_badge": 0, "meeting_badge": 0, "finance_access": False}
-    out = {"task_badge": 0, "meeting_badge": 0, "finance_access": False, "attendance_badge": 0, "payroll_access": False}
+    out = {"task_badge": 0, "meeting_badge": 0, "finance_access": False, "attendance_badge": 0, "payroll_access": False, "push_key": ""}
+    try:
+        import os
+        from . import notify
+        if notify.push_enabled():
+            out["push_key"] = os.environ.get("VAPID_PUBLIC_KEY", "")           # lets every page ask "Allow notifications?" once
+    except Exception:
+        pass
     try:
         from .models import Task
         out["task_badge"] = Task.objects.filter(assigned_to=user, done=False).count()

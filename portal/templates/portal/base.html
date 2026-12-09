@@ -41,4 +41,33 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("{% url 'service_worker' %}", { scope: "/" }).catch(function () {}); });
 }
 </script>
+{% if push_key %}<div id="pushask" style="display:none;position:fixed;inset:0;z-index:2147483000;background:rgba(20,40,70,.45);align-items:center;justify-content:center;padding:20px">
+<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:22px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)">
+<div style="font-size:34px;line-height:1">&#128276;</div><h3 style="margin:10px 0 6px">Allow notifications?</h3>
+<p style="color:var(--mut);font-size:14px;margin:0 0 16px">Get an alert on this phone when a task or meeting is given to you, even when the app is closed.</p>
+<button class="btn" id="pushyes" type="button">Allow</button>
+<button class="btn w" id="pushno" type="button" style="margin-top:8px">Not now</button></div></div>
+<script>
+(function () {
+  var KEY = "{{ push_key }}", box = document.getElementById("pushask");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { return; }    // e.g. iPhone in Safari: only the Home Screen app can get alerts
+  if (Notification.permission === "denied") { return; }
+  try { var seen = parseInt(localStorage.getItem("dh_push_later") || "0", 10); if (seen && Date.now() - seen < 7 * 86400000) { return; } } catch (e) {}
+  function toBytes(b64) { var p = "=".repeat((4 - b64.length % 4) % 4), s = (b64 + p).replace(/-/g, "+").replace(/_/g, "/"), r = atob(s), o = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) o[i] = r.charCodeAt(i); return o; }
+  function later() { try { localStorage.setItem("dh_push_later", String(Date.now())); } catch (e) {} box.style.display = "none"; }
+  navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+    if (sub && Notification.permission === "granted") { return; }                       // already on for this phone: never ask again
+    setTimeout(function () { box.style.display = "flex"; }, 1500);
+  }).catch(function () {});
+  document.getElementById("pushno").onclick = later;
+  document.getElementById("pushyes").onclick = function () {
+    box.style.display = "none";
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== "granted") { later(); return; }
+      return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(KEY) }); })
+        .then(function (sub) { return fetch("{% url 'push_subscribe' %}", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": "{{ csrf_token }}" }, body: JSON.stringify(sub.toJSON()) }); });
+    }).catch(function () {});
+  };
+})();
+</script>{% endif %}
 </body></html>
