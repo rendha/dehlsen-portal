@@ -27,6 +27,7 @@
 <a class="tile" href="{% url 'meetings' %}">{% if meeting_badge %}<span class="badge">{{ meeting_badge }}</span>{% endif %}<div class="ic" style="background:#3b5bdb">&#128197;</div><h3>Meetings</h3><p>Schedule, minutes, action items to check</p></a>
 <a class="tile" href="{% url 'attendance' %}">{% if attendance_badge %}<span class="badge">{{ attendance_badge }}</span>{% endif %}<div class="ic" style="background:#2b6cb0">&#9201;</div><h3>Attendance</h3><p>Check in, leave, month sheet</p></a>
 {% if payroll_access %}<a class="tile" href="{% url 'payroll' %}"><div class="ic" style="background:#1f7a4d">&#8377;</div><h3>Payroll</h3><p>Salary sheet, PF, ESI, payslips</p></a>{% endif %}
+<a class="tile" href="{% url 'onsite' %}"><div class="ic" style="background:#0f9d9a">&#128205;</div><h3>On site today</h3><p>Who is where, with photos</p></a>
 <a class="tile" href="{% url 'task' %}">{% if task_badge %}<span class="badge">{{ task_badge }}</span>{% endif %}<div class="ic" style="background:var(--purple)">&#10004;</div><h3>Task</h3><p>Give a task, calendar, my tasks</p></a>
 </div>
 </div>{% endblock %}

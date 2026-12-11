@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 
 from .models import Attendance, LeaveRequest
 
-MIN_HOURS = 6                                            # everyone works at least 6 hours a day, whenever they start
+MIN_HOURS = 8                                            # everyone works at least 8 hours a day (9:30 to 5:30), whenever they start
 WEEKLY_OFF = 6                                           # Sunday
 
 
@@ -47,7 +47,7 @@ def worked_minutes(att):
 
 
 def is_late(att):
-    """'Short' day: checked in and out, but worked less than 6 hours.  (The status key stays "late" for the pages and payroll.)
+    """'Short' day: checked in and out, but worked less than 8 hours.  (The status key stays "late" for the pages and payroll.)
     A day that is still going on, or has no check-out yet, is not short."""
     m = worked_minutes(att)
     return m is not None and m < MIN_HOURS * 60
@@ -256,7 +256,7 @@ def sheet_csv(request):
     resp = HttpResponse(content_type="text/csv")
     resp["Content-Disposition"] = 'attachment; filename="attendance-%s.csv"' % first.strftime("%Y-%m")
     w = csv.writer(resp)
-    w.writerow(["Name"] + [d.day for d in days] + ["Present", "Short (under 6 h)", "Leave", "Absent"])
+    w.writerow(["Name"] + [d.day for d in days] + ["Present", "Short (under 8 h)", "Leave", "Absent"])
     code = {"present": "P", "late": "Short", "leave": "L", "absent": "A", "off": "", "": "", "notyet": ""}
     for p in people:
         row, tot = [], {"present": 0, "late": 0, "leave": 0, "absent": 0}

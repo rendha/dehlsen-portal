@@ -1,0 +1,29 @@
+{% extends "portal/base.html" %}
+{% block title %}On site today · Dehlsen Energy{% endblock %}
+{% block head %}<style>
+.os-day{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}.os-day a{text-decoration:none;color:var(--blue);font-size:22px;padding:2px 12px}.os-day span{font-weight:600}
+.os{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin:0 0 10px;display:grid;grid-template-columns:84px 1fr 84px;gap:10px;align-items:center}
+.os .ph{width:84px;height:68px;border-radius:9px;background:rgba(59,115,185,.12);display:grid;place-items:center;color:var(--mut);font-size:11px;text-align:center;overflow:hidden}
+.os .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.os h3{margin:0;font-size:15px}.os .pl{color:var(--mut);font-size:12px;margin-top:1px}
+.os .tg{display:inline-block;margin-top:5px;border-radius:999px;padding:2px 10px;font-size:11px;background:rgba(59,115,185,.16);color:var(--blue)}
+.os .tg.done{background:rgba(46,158,91,.18);color:#2e9e5b}.os .tg.now{background:rgba(201,112,26,.16);color:#c9701a}
+.os .nt{font-size:12px;margin-top:4px}.os .by{font-size:11px;color:var(--mut);margin-top:3px}
+.os .ac{grid-column:1/-1;display:flex;gap:8px;border-top:1px solid var(--line);padding-top:8px}.os .ac form{margin:0}
+.os .ac a,.os .ac button{border:1px solid var(--line);background:transparent;color:var(--blue);border-radius:8px;padding:5px 12px;font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
+.os .ac .rm{color:#c0392b;margin-left:auto}
+@media(max-width:380px){.os{grid-template-columns:68px 1fr 68px}.os .ph{width:68px;height:56px}}
+</style>{% endblock %}
+{% block body %}<div class="app">
+<div class="top"><div><h1>On site today</h1><small>{{ day|date:"D j M Y" }} &middot; {{ count }} update{{ count|pluralize }}{% if now_count %} &middot; {{ now_count }} on site now{% endif %}</small></div><a class="pill" href="{% url 'home' %}">&lsaquo; Home</a></div>
+{% for m in messages %}<div class="note {% if m.level_tag == 'warning' %}bad{% else %}ok{% endif %}" style="max-width:640px;margin:0 auto 10px">{{ m }}</div>{% endfor %}
+<div style="max-width:640px;margin:auto">
+<div class="os-day"><a href="?d={{ prev|date:'Y-m-d' }}" aria-label="Day before">&lsaquo;</a><span>{% if is_today %}Today{% else %}{{ day|date:"l" }}{% endif %}</span>{% if next %}<a href="?d={{ next|date:'Y-m-d' }}" aria-label="Next day">&rsaquo;</a>{% else %}<a style="visibility:hidden">&rsaquo;</a>{% endif %}</div>
+{% if is_today %}<a class="btn w" href="{% url 'onsite_new' %}" style="display:block;text-align:center;margin-bottom:12px;text-decoration:none">+ Update today</a>{% endif %}
+{% for i in items %}{% with u=i.u %}<div class="os">
+<div class="ph">{% if u.has_team_photo %}<a href="{% url 'onsite_photo' u.pk 'team' %}?v={{ u.updated_at|date:'U' }}" target="_blank"><img loading="lazy" src="{% url 'onsite_photo' u.pk 'team' %}?v={{ u.updated_at|date:'U' }}" alt="Team"></a>{% else %}No photo yet{% endif %}</div>
+<div><h3>{{ u.place }}</h3><div class="pl">{{ u.team }}</div><span class="tg">{{ u.work_type }}</span> <span class="tg {{ u.status }}">{{ u.get_status_display }}</span>{% if u.note %}<div class="nt">{{ u.note }}</div>{% endif %}<div class="by">{{ i.at }}{% if i.by %} &middot; {{ i.by }}{% endif %}</div></div>
+<div class="ph">{% if u.has_site_photo %}<a href="{% url 'onsite_photo' u.pk 'site' %}?v={{ u.updated_at|date:'U' }}" target="_blank"><img loading="lazy" src="{% url 'onsite_photo' u.pk 'site' %}?v={{ u.updated_at|date:'U' }}" alt="Site"></a>{% else %}No photo yet{% endif %}</div>
+{% if i.may %}<div class="ac"><a href="{% url 'onsite_edit' u.pk %}">Edit</a><form method="post" action="{% url 'onsite_finish' u.pk %}">{% csrf_token %}<button type="submit">{% if u.status == 'done' %}Back on site{% else %}Mark finished{% endif %}</button></form><form method="post" action="{% url 'onsite_delete' u.pk %}" onsubmit="return confirm('Remove this line?')">{% csrf_token %}<button class="rm" type="submit">Remove</button></form></div>{% endif %}
+</div>{% endwith %}{% empty %}<div class="card" style="text-align:center;color:var(--mut)">{% if is_today %}Nobody has been added yet today. Tap &ldquo;+ Update today&rdquo; to add the first team.{% else %}Nothing was added on this day.{% endif %}</div>{% endfor %}
+</div></div>{% endblock %}

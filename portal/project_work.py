@@ -428,6 +428,40 @@ def newest_first(rows, keep_finished=False):
     return sorted([r for r in rows if pending(r)], key=key, reverse=True)
 
 
+_MONTH_WORDS = {"jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3, "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
+                "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9, "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12}
+
+
+def _month_card(rows, q):
+    """q is only a month ("nov", "november", "nov 2026"): how many projects were booked then, how many are commissioned, how many are still going.
+    Without a year it is the latest year that has bookings in that month (the other years are offered as links)."""
+    parts = (q or "").lower().replace(",", " ").split()
+    month = year = None
+    for w in parts:
+        if w in _MONTH_WORDS and month is None:
+            month = _MONTH_WORDS[w]
+            word = w
+        elif w.isdigit() and len(w) == 4 and year is None:
+            year = int(w)
+        else:
+            return None
+    if month is None or len(parts) > 2:
+        return None
+    in_m = [r for r in rows if r["w"].booking_date and r["w"].booking_date.month == month]
+    years = sorted({r["w"].booking_date.year for r in in_m}, reverse=True)
+    if not years:
+        return None
+    if year is None:
+        year = years[0]
+    mine = [r for r in in_m if r["w"].booking_date.year == year]
+    from .project_dashboard import stage_of
+    done = sum(1 for r in mine if r["finished"])
+    cancelled = sum(1 for r in mine if not r["finished"] and stage_of(r["w"]) == "Cancelled")
+    n = len(mine)
+    return {"month": month, "year": year, "title": datetime.date(year, month, 1).strftime("%B %Y"), "n": n, "done": done, "cancelled": cancelled,
+            "live": n - done - cancelled, "pct": int(round(100.0 * done / n)) if n else 0, "word": word, "others": [y for y in years if y != year][:4]}
+
+
 def progress(request):
     user = request.user
     editor, director = can_edit(user), _director(user)
@@ -465,7 +499,10 @@ def progress(request):
         pick = lambda r: FILTERS[ff][1](r["w"])           # a dashboard card: look at ALL projects with this condition
     if stage == "done" and tab == "live":
         pick = lambda r: True                                  # the Commissioned chip lists the commissioned customers
-    shown = [r for r in rows if (pick(r) or q) and (not ff or FILTERS[ff][1](r["w"])) and (not st_pick or stage_of(r["w"]) == st_pick) and (not stage or (r["finished"] if stage == "done" else (not r["finished"] and r["now_key"] == stage))) and (not q or q in _hay(r))]
+    mc = _month_card(rows, q)           # searching "nov" / "november 2026": a small summary of that month's bookings
+    in_month = (lambda r: bool(r["w"].booking_date) and r["w"].booking_date.month == mc["month"] and r["w"].booking_date.year == mc["year"]) if mc else None
+    shown = [r for r in rows if (pick(r) or q) and (not ff or FILTERS[ff][1](r["w"])) and (not st_pick or stage_of(r["w"]) == st_pick) and (not stage or (r["finished"] if stage == "done" else (not r["finished"] and r["now_key"] == stage))) and (in_month(r) if mc else (not q or q in _hay(r)))]
+    stage_label = next((l for s, l, _n in work_chips if stage and s == stage), "")
     risk_total = sum((r["ex"]["gap"] for r in rows if r["risk"]), Decimal(0))
     if tab == "risk":
         shown.sort(key=lambda r: -r["ex"]["gap"])
@@ -516,7 +553,7 @@ def progress(request):
                               "when": timezone.localtime(ev.created_at).strftime("%d %b") if ev else ""})
     more = (not grouped) and (not grid) and len(shown) > 120 and request.GET.get("all") != "1"
     return render(request, "portal/progress.html", {"grouped": grouped, "groups": groups, "grid": grid, "grid_cols": grid_cols, "grid_rows": grid_rows,
-        "rows": shown[:120] if more else shown, "f_label": FILTERS[ff][0] if ff else "", "f": ff, "st": st_pick, "stage_chips": stage_chips, "work_chips": work_chips, "tab_label": dict(TABS)[tab] if tab != "all" else "", "more": more, "total_shown": len(shown), "tabs": [(k, l, counts[k]) for k, l in TABS], "tab": tab, "q": q,
+        "rows": shown[:120] if more else shown, "f_label": FILTERS[ff][0] if ff else "", "f": ff, "st": st_pick, "stage_chips": stage_chips, "work_chips": work_chips, "tab_label": dict(TABS)[tab] if tab != "all" else "", "more": more, "total_shown": len(shown), "tabs": [(k, l, counts[k]) for k, l in TABS], "tab": tab, "q": q, "mc": mc, "stage_label": stage_label,
         "editor": editor, "dates_editor": editor or _is_doc_person(user), "director": director, "risk_total": risk_total, "red_limit": EXPOSURE_RED, "stages": ProjectWork.STAGES, "stage": stage, "feas_choices": ProjectWork.FEASIBILITY})
 
 

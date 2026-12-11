@@ -859,7 +859,7 @@ class Campaign(models.Model):
 
 
 class Attendance(models.Model):
-    """One person's day: when he checked in and out.  Short = worked less than 6 hours."""
+    """One person's day: when he checked in and out.  Short = worked less than 8 hours."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="attendance_days")
     date = models.DateField(db_index=True)
     check_in = models.DateTimeField(null=True, blank=True)
@@ -962,3 +962,31 @@ class Payslip(models.Model):
     class Meta:
         unique_together = [("user", "month")]
         ordering = ["-month", "user_id"]
+
+
+class SiteUpdate(models.Model):
+    """On site today: one line for a team (contract crews have no login, so somebody with a login adds it for them) or for a person
+    (sales and others update their own line during the day).  The two photos are kept in the database, like the gallery."""
+    WORK = [("Solar installation", "Solar installation"), ("Service", "Service"), ("Cleaning", "Cleaning"), ("Site visit", "Site visit"),
+            ("Meeting", "Meeting"), ("Other", "Other")]
+    STATUS = [("now", "On site now"), ("done", "Finished")]
+    date = models.DateField(default=timezone.localdate, db_index=True)
+    team = models.CharField(max_length=200, help_text="the names of the people, separated by commas")
+    place = models.CharField(max_length=150, help_text="the customer or place")
+    project = models.ForeignKey("ProjectWork", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    work_type = models.CharField(max_length=30, choices=WORK, default="Solar installation")
+    status = models.CharField(max_length=8, choices=STATUS, default="now")
+    note = models.CharField(max_length=200, blank=True)
+    team_photo = models.BinaryField(null=True, blank=True)
+    site_photo = models.BinaryField(null=True, blank=True)
+    has_team_photo = models.BooleanField(default=False)
+    has_site_photo = models.BooleanField(default=False)
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-date", "-updated_at", "-id"]
+
+    def __str__(self):
+        return "%s - %s (%s)" % (self.team, self.place, self.date)

@@ -217,9 +217,9 @@ class AttendanceTests(TestCase):
         self.assertIsNotNone(a.check_out)
         day = timezone.localdate()
         at = lambda h, m: timezone.make_aware(datetime.datetime.combine(day, datetime.time(h, m)))
-        a.check_in, a.check_out = at(10, 30), at(16, 0)                    # 5 h 30: short of the 6 hours
+        a.check_in, a.check_out = at(10, 30), at(18, 0)                    # 7 h 30: short of the 8 hours
         self.assertTrue(attendance.is_late(a))
-        a.check_in, a.check_out = at(10, 30), at(16, 30)                   # exactly 6 h
+        a.check_in, a.check_out = at(9, 30), at(17, 30)                    # exactly 8 h (9:30 to 5:30)
         self.assertFalse(attendance.is_late(a))
         a.check_in, a.check_out = at(9, 0), None                           # still working: not short
         self.assertFalse(attendance.is_late(a))
