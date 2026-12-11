@@ -18,15 +18,20 @@ class Command(BaseCommand):
 
     def handle(self, *args, **o):
         key = _compact(o["name"])
+        words = [x for x in re.split(r"\W+", o["name"].lower()) if len(x) >= 4]
         works = list(ProjectWork.objects.select_related("collection", "updated_by").order_by("-updated_at"))
         if key:
             self.stdout.write("== Projects matching %r ==" % o["name"])
             for w in works:
-                if key in _compact(w.name) or (w.collection_id and key in _compact(w.collection.customer)):
+                if key in _compact(w.name) or any(x in _compact(w.name) for x in words) or (w.collection_id and key in _compact(w.collection.customer)):
                     ticks = ",".join(k for k, _l in ProjectWork.STAGES if getattr(w, k, False)) or "-"
                     self.stdout.write("  pk %-5s %-14s %-30s accounts=%s phone=%s quotation=%s\n         ticked: %s | updated %s by %s" % (
                         w.pk, w.project_id or "(no id)", w.name[:30], w.collection_id or "-", _last10(w.phone) or "-", w.quotation_id or "-", ticks,
                         w.updated_at.strftime("%d %b %H:%M") if w.updated_at else "-", (w.updated_by.get_username() if w.updated_by_id else "-")))
+        self.stdout.write("== The 8 projects saved most recently (an update with no log line shows up here) ==")
+        for w in works[:8]:
+            self.stdout.write("  %s  pk %-5s %-14s %-30s by %s" % (w.updated_at.strftime("%d %b %H:%M") if w.updated_at else "-", w.pk, w.project_id or "(no id)", w.name[:30],
+                                                                  w.updated_by.get_username() if w.updated_by_id else "-"))
         self.stdout.write("== Projects that share one record (they would change together) ==")
         shared = 0
         for label, fn in (("same Accounts record", lambda w: w.collection_id), ("same phone", lambda w: _last10(w.phone)), ("same quotation", lambda w: w.quotation_id),
