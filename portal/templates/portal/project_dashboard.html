@@ -32,7 +32,7 @@ h3.sh{margin:16px 2px 6px;font-size:13px;letter-spacing:.04em;text-transform:upp
 <div class="pn"><table><tr><th>Customer</th><th>Bank</th><th class="r">Amount</th><th>Status</th><th class="r">Days</th><th>Expected</th><th>Followed by</th></tr>
 {% for i in loans.items %}<tr><td><a href="{% url 'loan_detail' i.loan.lead_id %}"><b>{{ i.loan.lead.customer_name }}</b></a></td><td>{{ i.loan.bank|default:"-" }}</td><td class="r">{{ i.loan.amount|floatformat:0 }}</td>
 <td>{{ i.loan.get_status_display }}</td><td class="r"{% if i.slow %} style="color:var(--t-b02a1c,#b02a1c);font-weight:700"{% endif %}>{{ i.days }}</td>
-<td{% if i.late %} style="color:var(--t-b02a1c,#b02a1c);font-weight:700"{% endif %}>{{ i.loan.expected_on|date:"j M"|default:"-" }}</td><td>{{ i.loan.owner.first_name|default:i.loan.owner.username|default:"-" }}</td></tr>{% endfor %}</table></div>{% endif %}
+<td{% if i.late %} style="color:var(--t-b02a1c,#b02a1c);font-weight:700"{% endif %}>{{ i.loan.expected_on|date:"j M"|default:"-" }}</td><td>{% firstof i.loan.owner.first_name i.loan.owner.username "-" %}</td></tr>{% endfor %}</table></div>{% endif %}
 <h3 class="sh">Projects</h3>
 <div class="k">
 <a href="{% url 'progress' %}?tab=all"><b>{{ d.n }}</b><small>Total projects</small></a>

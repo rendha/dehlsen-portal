@@ -16,7 +16,7 @@
 
 <div class="pc"><h2>Advances</h2>
 <form method="post" action="{% url 'payroll_advance' %}" class="ef">{% csrf_token %}<div><label>Person</label><select name="user" required><option value="">Choose...</option>{% for r in rows %}<option value="{{ r.u.pk }}">{{ r.name }}</option>{% endfor %}</select></div><div><label>Amount</label><input type="text" name="amount" inputmode="decimal" required></div><div><label>Taken back each month</label><input type="text" name="monthly_deduction" inputmode="decimal"></div><div style="flex:1;min-width:120px"><label>Note</label><input type="text" name="note" maxlength="200" style="width:100%"></div><button class="pb f">Add advance</button></form>
-{% for a in advances %}<div class="rw"><span>{{ a.user.get_full_name|default:a.user.get_username }} &middot; {{ a.date|date:"j M Y" }}{% if a.note %} &middot; {{ a.note }}{% endif %}</span><span>{{ a.amount }} &middot; back {{ a.recovered }} &middot; <b>balance {{ a.balance }}</b></span></div>{% empty %}<p style="margin:8px 0 0;color:var(--mut);font-size:14px">No advances.</p>{% endfor %}</div>
+{% for a in advances %}<div class="rw"><span>{% firstof a.user.get_full_name a.user.get_username %} &middot; {{ a.date|date:"j M Y" }}{% if a.note %} &middot; {{ a.note }}{% endif %}</span><span>{{ a.amount }} &middot; back {{ a.recovered }} &middot; <b>balance {{ a.balance }}</b></span></div>{% empty %}<p style="margin:8px 0 0;color:var(--mut);font-size:14px">No advances.</p>{% endfor %}</div>
 
 <div class="pc"><h2>PF and ESI rates</h2><p style="margin:0 0 6px;font-size:13px;color:var(--mut)">Please ask the accountant to confirm these before the first salary run.</p>
 <form method="post" action="{% url 'payroll_rates' %}" class="ef" style="border:0">{% csrf_token %}

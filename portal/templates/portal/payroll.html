@@ -15,7 +15,7 @@
 <form method="post" action="{% url 'payroll_calculate' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="month" value="{{ month_key }}"><button class="pb f">{% if unsaved %}Calculate {{ month|date:"F" }}{% else %}Recalculate unpaid{% endif %}</button></form>
 <a class="pb" href="{% url 'payroll_salary' %}">Salary &amp; rates</a> <a class="pb" href="{% url 'payroll_csv' %}?month={{ month_key }}">Download (opens in Excel)</a>
 {% if unsaved %}<p style="margin:8px 0 0;font-size:13px;color:var(--mut)">Grey rows are a preview from attendance. Press Calculate to save them. Loss-of-pay days are the days with no check-in and no approved leave; Sundays are paid.</p>{% endif %}
-{% if missing %}<p style="margin:8px 0 0;font-size:13px;color:var(--t-8a6100,#8a6100)">No salary entered yet for: {% for u in missing %}{{ u.get_full_name|default:u.get_username }}{% if not forloop.last %}, {% endif %}{% endfor %}. <a href="{% url 'payroll_salary' %}">Add</a></p>{% endif %}</div>
+{% if missing %}<p style="margin:8px 0 0;font-size:13px;color:var(--t-8a6100,#8a6100)">No salary entered yet for: {% for u in missing %}{% firstof u.get_full_name u.get_username %}{% if not forloop.last %}, {% endif %}{% endfor %}. <a href="{% url 'payroll_salary' %}">Add</a></p>{% endif %}</div>
 
 <div class="pc pw"><table class="pt"><thead><tr><th>Name</th><th>LOP</th><th>Gross</th><th>PF</th><th>ESI</th><th>Net pay</th><th>Status</th><th></th></tr></thead><tbody>
 {% for r in rows %}<tr><td>{{ r.name }}</td><td>{{ r.s.lop_days }}</td><td>{{ r.s.gross }}</td><td>{{ r.s.pf_employee }}</td><td>{{ r.s.esi_employee }}</td><td><b>{{ r.s.net }}</b></td>

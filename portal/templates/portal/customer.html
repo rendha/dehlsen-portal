@@ -23,7 +23,7 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}.t th{text-align:left
 <div class="card"><h3 style="margin:0 0 8px">Payments</h3>
 <div class="scroll"><table class="t"><tr><th>Date</th><th>Payment</th><th class="n">Amount</th><th class="n">Received so far</th><th class="n">Left</th><th>Entered by</th><th>Status</th><th></th></tr>
 {% for x in pays %}<tr><td>{{ x.p.date|date:"d M Y"|default:"no date" }}</td><td>{{ x.label }}{% if x.p.note %}<br><small>{{ x.p.note }}</small>{% endif %}</td><td class="n">{{ x.amount }}</td><td class="n">{{ x.run }}</td><td class="n">{{ x.left }}</td><td>{{ x.by }}</td>
-<td>{% if x.p.confirmed %}<span class="tag g">received{% if x.p.confirmed_by %} &middot; {{ x.p.confirmed_by.first_name|default:x.p.confirmed_by.username }}{% endif %}</span>{% else %}<span class="tag a">waiting for Accounts</span>{% endif %}</td>
+<td>{% if x.p.confirmed %}<span class="tag g">received{% if x.p.confirmed_by %} &middot; {% firstof x.p.confirmed_by.first_name x.p.confirmed_by.username %}{% endif %}</span>{% else %}<span class="tag a">waiting for Accounts</span>{% endif %}</td>
 <td style="white-space:nowrap">{% if confirmer and not x.p.confirmed %}<form class="inl" method="post" action="{% url 'cust_confirm' x.p.pk %}">{% csrf_token %}<button class="mini g" type="submit">Confirm</button></form>
 <form class="inl" method="post" action="{% url 'cust_reject' x.p.pk %}" onsubmit="return confirm('Remove this payment? It was not received.')">{% csrf_token %}<button class="mini r" type="submit">Reject</button></form>{% endif %}</td></tr>
 {% empty %}<tr><td colspan="8" style="color:var(--mut)">No payment yet.</td></tr>{% endfor %}

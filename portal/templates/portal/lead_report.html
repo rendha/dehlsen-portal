@@ -58,7 +58,7 @@
 
 <div class="box"><h2>New leads ({{ new_leads|length }})</h2><div class="wrap"><table class="tb">
 <thead><tr><th>Customer</th><th>When</th><th>Place</th><th>Priority</th><th>Entered by</th><th>Given to</th></tr></thead>
-<tbody>{% for l in new_leads %}<tr><td><b>{{ l.customer_name }}</b><div class="muted">{{ l.lead_no }}{% if l.phone %} &middot; {{ l.phone }}{% endif %}</div></td><td>{{ l.created_at|date:"d M H:i" }}</td><td>{{ l.area }}</td><td><span class="p {{ l.priority }}">{{ l.get_priority_display }}</span></td><td>{{ l.entered_by.get_full_name|default:l.entered_by.username }}</td><td>{% if l.assigned_to %}{{ l.assigned_to.get_full_name|default:l.assigned_to.username }}{% endif %}</td></tr>
+<tbody>{% for l in new_leads %}<tr><td><b>{{ l.customer_name }}</b><div class="muted">{{ l.lead_no }}{% if l.phone %} &middot; {{ l.phone }}{% endif %}</div></td><td>{{ l.created_at|date:"d M H:i" }}</td><td>{{ l.area }}</td><td><span class="p {{ l.priority }}">{{ l.get_priority_display }}</span></td><td>{% firstof l.entered_by.get_full_name l.entered_by.username %}</td><td>{% if l.assigned_to %}{% firstof l.assigned_to.get_full_name l.assigned_to.username %}{% endif %}</td></tr>
 {% empty %}<tr><td colspan="6" class="muted">No new lead in this period.</td></tr>{% endfor %}</tbody></table></div></div>
 
 <div class="box"><h2>Pipeline today</h2>

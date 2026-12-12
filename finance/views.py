@@ -46,7 +46,11 @@ def _unchecked():
     """Customer payments Accounts has not yet ticked against the bank statement."""
     try:
         from portal.models import Payment as CustomerPayment
-        return CustomerPayment.objects.filter(bank_checked=False, confirmed=True).count()
+        import datetime
+        from django.utils import timezone
+        # the same payments the Received list shows (entered lately, not the old sheet totals), so the number matches the list
+        return CustomerPayment.objects.filter(bank_checked=False, confirmed=True, from_sheet=False,
+                                              created_at__gte=timezone.now() - datetime.timedelta(days=45)).count()
     except Exception:
         return 0
 

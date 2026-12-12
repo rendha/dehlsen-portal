@@ -1,7 +1,7 @@
 {% extends "finance/base.html" %}{% load fin %}
 {% block content %}
 <div class="card" style="text-align:center;padding:18px"><small style="color:var(--mut)">TOTAL RECEIVABLE &middot; {{ n_open }} customer{{ n_open|pluralize }} still owe us</small>
-<div style="font-size:34px;font-weight:700;color:#b36b00">&#8377; {{ to_collect|inr }}</div>
+<div style="font-size:34px;font-weight:700;color:var(--t-b36b00,#b36b00)">&#8377; {{ to_collect|inr }}</div>
 <small style="color:var(--mut)">sold &#8377; {{ sold|inr }} &middot; received &#8377; {{ collected|inr }}</small></div>
 <div class="cards">
 <div class="c"><small>Collected so far on these</small><b>&#8377; {{ collected|inr }}</b></div>

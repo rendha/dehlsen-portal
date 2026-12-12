@@ -21,7 +21,7 @@
 <div class="row2"><div><label>Loan amount applied for (Rs)</label><input name="amount" inputmode="numeric" value="{% if loan.amount %}{{ loan.amount|floatformat:0 }}{% endif %}"></div>
 <div><label>Applied on</label><input type="date" name="applied_on" value="{{ loan.applied_on|date:'Y-m-d' }}"></div></div>
 <div class="row2"><div><label>Expected sanction date</label><input type="date" name="expected_on" value="{{ loan.expected_on|date:'Y-m-d' }}"></div>
-<div><label>Followed up by</label><select name="owner"><option value="">-</option>{% for p in people %}<option value="{{ p.id }}"{% if loan.owner_id == p.id %} selected{% endif %}>{{ p.get_full_name|default:p.username }}</option>{% endfor %}</select></div></div>
+<div><label>Followed up by</label><select name="owner"><option value="">-</option>{% for p in people %}<option value="{{ p.id }}"{% if loan.owner_id == p.id %} selected{% endif %}>{% firstof p.get_full_name p.username %}</option>{% endfor %}</select></div></div>
 <label>Notes</label><textarea name="notes" rows="3" placeholder="Documents given, bank officer, queries ...">{{ loan.notes }}</textarea>
 <div class="acts">
 <button class="btn o" type="submit" name="action" value="save">Save</button>

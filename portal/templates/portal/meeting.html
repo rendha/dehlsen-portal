@@ -8,7 +8,7 @@
 
 <div class="card">
 <span class="tag {% if m.status == 'held' %}grn{% elif m.status == 'cancelled' %}gry{% endif %}">{{ m.get_status_display }}</span>
-{% if m.conducted_by %}<span class="tag">Conducted by {{ m.conducted_by.get_full_name|default:m.conducted_by.get_username }}</span>{% endif %}
+{% if m.conducted_by %}<span class="tag">Conducted by {% firstof m.conducted_by.get_full_name m.conducted_by.get_username %}</span>{% endif %}
 {% if m.objective %}<p style="white-space:pre-line;margin:8px 0 0;font-size:14px"><b>Objective:</b> {{ m.objective }}</p>{% endif %}
 {% if s.total %}<div style="margin-top:10px;font-size:14px"><b>{{ s.done }} of {{ s.total }}</b> action items done{% if s.overdue %} &middot; <span style="color:var(--t-b02a1c,#b02a1c)"><b>{{ s.overdue }} overdue</b></span>{% endif %}</div><div class="bar"><i style="width:{{ s.pct }}%"></i></div>{% endif %}
 <div class="acts"><a href="{% url 'meeting_pdf_view' m.pk pdf_name %}" style="background:#2a46a0;color:#fff;border-color:#2a46a0">&#128196; Minutes of meeting (PDF)</a>
@@ -19,7 +19,7 @@
 <label>Venue</label><input name="venue" value="{{ m.venue }}">
 <label>Objective</label><textarea name="objective" rows="3">{{ m.objective }}</textarea>
 <div class="g2"><div><label>Status</label><select name="status">{% for k, l in meeting_status %}<option value="{{ k }}" {% if m.status == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-<div><label>Conducted by</label><select name="conducted_by">{% for u in users %}<option value="{{ u.pk }}" {% if u.pk == m.conducted_by_id %}selected{% endif %}>{{ u.get_full_name|default:u.get_username }}</option>{% endfor %}</select></div></div>
+<div><label>Conducted by</label><select name="conducted_by">{% for u in users %}<option value="{{ u.pk }}" {% if u.pk == m.conducted_by_id %}selected{% endif %}>{% firstof u.get_full_name u.get_username %}</option>{% endfor %}</select></div></div>
 <div class="g2"><div><label>Prepared by (on the PDF)</label><input name="prepared_by" value="{{ m.prepared_by }}"></div><div><label>Reviewed &amp; approved by</label><input name="approved_by" value="{{ m.approved_by }}"></div></div>
 <button class="btn o" style="margin-top:10px">Save</button></form></details>
 <form method="post" action="{% url 'meeting_do' m.pk %}" onsubmit="return confirm('Delete this meeting with all its minutes and action items?')">{% csrf_token %}<input type="hidden" name="op" value="delete"><button>Delete meeting</button></form>{% endif %}</div>
@@ -35,7 +35,7 @@
 {% for a in attendees %}<label><input type="checkbox" name="present" value="{{ a.pk }}" {% if a.present %}checked{% endif %}>{{ a.label }}{% if not a.user %} <small style="color:var(--t-666677,#666677)">(no login)</small>{% endif %}</label>{% empty %}<div class="note">Nobody added.</div>{% endfor %}
 {% if attendees %}<small style="color:var(--t-666677,#666677)">Tick who was present, then save.</small><br><button class="btn o" style="margin-top:6px;font-size:13px">Save attendance</button>{% endif %}</form>
 <details><summary>+ Add attendees</summary><form method="post" action="{% url 'meeting_do' m.pk %}" class="f">{% csrf_token %}<input type="hidden" name="op" value="att_add">
-<select name="user"><option value="">Portal user...</option>{% for u in more_users %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.get_username }}</option>{% endfor %}</select>
+<select name="user"><option value="">Portal user...</option>{% for u in more_users %}<option value="{{ u.pk }}">{% firstof u.get_full_name u.get_username %}</option>{% endfor %}</select>
 <textarea name="others" rows="2" placeholder="Or other names, one per line"></textarea><button class="btn o" style="font-size:13px">Add</button></form></details>
 {% if attendees %}<details><summary>Remove an attendee</summary>{% for a in attendees %}<form method="post" action="{% url 'meeting_do' m.pk %}" style="display:inline">{% csrf_token %}<input type="hidden" name="op" value="att_del"><input type="hidden" name="id" value="{{ a.pk }}"><button style="font-size:12px;margin:2px;padding:4px 8px;border:1px solid var(--l-d5d9e2,#d5d9e2);border-radius:8px;background:var(--b-f6f7fa,#f6f7fa)">&times; {{ a.label }}</button></form>{% endfor %}</details>{% endif %}
 {% else %}<form method="post" action="{% url 'meeting_do' m.pk %}" style="margin:0 0 8px">{% csrf_token %}<input type="hidden" name="op" value="attend_me">{% if me_present %}<input type="hidden" name="present" value="0"><span style="color:var(--t-1f7a43,#1f7a43);font-weight:600">&#10003; You are marked present</span> <button class="btn o" style="font-size:12px">Undo</button>{% else %}<button class="btn" style="font-size:13px">&#10003; Mark me present</button>{% endif %}</form>{% for a in attendees %}<div style="font-size:14px;margin:3px 0">{% if a.present %}&#10003;{% else %}&#9675;{% endif %} {{ a.label }}</div>{% empty %}<div class="note">Nobody added.</div>{% endfor %}{% endif %}

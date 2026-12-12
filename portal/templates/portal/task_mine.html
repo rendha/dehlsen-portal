@@ -1,7 +1,7 @@
 {% extends "portal/base.html" %}
 {% block title %}My tasks · Dehlsen Energy{% endblock %}
 {% block body %}<div class="app">
-<div class="top"><div><h1>My tasks</h1><small>{{ request.user.get_full_name|default:request.user.username }} · newest first</small></div><a class="pill" href="{% url 'task' %}">&lsaquo; Task</a></div>
+<div class="top"><div><h1>My tasks</h1><small>{% firstof request.user.get_full_name request.user.username %} · newest first</small></div><a class="pill" href="{% url 'task' %}">&lsaquo; Task</a></div>
 <div class="card list">
 {% for r in mine %}<div class="it"><span class="dot" style="background:{{ r.color }}"></span>
 <div style="flex:1"><a href="{{ r.url }}"><b{% if not r.done %} style="color:{{ r.color }}"{% endif %}>{{ r.type }}</b></a><small>{% if r.self %}given by me to myself{% else %}from {{ r.by }}{% endif %} · added {{ r.added }}</small>{% if r.details %}<small> · {{ r.details|truncatechars:70 }}</small>{% endif %}<br><span class="tag{% if r.overdue %} r{% endif %}">{{ r.due }} · {{ r.left }}</span></div>

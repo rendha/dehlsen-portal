@@ -38,7 +38,7 @@
           <td>{{ r.get_location }}</td>
           <td><span class="badge {% if r.status == 'Cancelled' %}text-bg-danger{% elif r.status == 'Partially done' %}text-bg-info{% else %}text-bg-warning{% endif %}">{{ r.status }}</span></td>
           <td>{% if r.reason %}{{ r.reason }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
-          <td>{% if r.assigned_to %}{{ r.assigned_to.get_full_name|default:r.assigned_to.username }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
+          <td>{% if r.assigned_to %}{% firstof r.assigned_to.get_full_name r.assigned_to.username %}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
           <td class="text-nowrap small">{{ r.updated_at|date:"d M, h:i A" }}</td>
           <td><a class="btn btn-sm btn-outline-primary" href="{% url 'edit_schedule' r.pk %}">Open</a></td>
         </tr>

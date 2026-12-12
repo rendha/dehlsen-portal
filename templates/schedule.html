@@ -161,38 +161,20 @@
 </style>
 {% endif %}
 
-<!-- Switch between the two calendars -->
-<ul class="nav nav-pills mb-3"{% if read_only %} hidden{% endif %}>
-    <li class="nav-item">
-        <a class="nav-link {% if kind != 'services' %}active{% endif %}" href="{% if read_only %}{% url 'view_schedule' %}{% else %}{% url 'schedule' %}{% endif %}?type=cleaning">
-            Cleaning
-        </a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link {% if kind == 'services' %}active{% endif %}" href="{% if read_only %}{% url 'view_schedule' %}{% else %}{% url 'schedule' %}{% endif %}?type=services">
-            Services
-        </a>
-    </li>
-</ul>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
 
-    <h2 class="fw-bold mb-0">
-        {% if kind == 'services' %}Service Calendar{% else %}Cleaning Calendar{% endif %}
-    </h2>
+    <h2 class="fw-bold mb-0">Service Calendar</h2>
 
     {% if read_only %}
         <span class="text-muted small">View only</span>
-    {% elif kind == 'services' %}
-        <a href="{% url 'schedule_changes' %}" class="btn btn-outline-secondary">Cancelled &amp; rescheduled</a>
-        <a href="{% url 'add_schedule' %}?service=" class="btn btn-primary">
-            + Add Service Visit
-        </a>
     {% else %}
-        <a href="{% url 'schedule_changes' %}" class="btn btn-outline-secondary">Cancelled &amp; rescheduled</a>
-        <a href="{% url 'add_schedule' %}?service=Cleaning" class="btn btn-primary">
-            + Add Cleaning
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            {% if user.is_staff %}<a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Dashboard</a>{% endif %}
+            <a href="{% url 'schedule_changes' %}" class="btn btn-outline-secondary">Cancelled &amp; rescheduled</a>
+            <a href="{% url 'add_schedule' %}?service=Cleaning" class="btn btn-primary">+ Add Cleaning</a>
+            <a href="{% url 'add_schedule' %}?service=" class="btn btn-primary">+ Add Service Visit</a>
+        </div>
     {% endif %}
 
 </div>
@@ -200,17 +182,16 @@
 
 <div class="calendar-card">
 
-    {% if kind == 'services' and services %}
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
             <label for="serviceFilter" class="fw-semibold mb-0">Show:</label>
             <select id="serviceFilter" class="form-select form-select-sm" style="width:auto; max-width:100%;">
-                <option value="">All services</option>
+                <option value="">Everything</option>
+                <option value="cleaning"{% if preset == 'cleaning' %} selected{% endif %}>Cleaning</option>
                 {% for s in services %}
                     <option value="{{ s.id }}">{{ s.name }}</option>
                 {% endfor %}
             </select>
         </div>
-    {% endif %}
 
     <div id="calendarLoading" class="text-muted small mb-2" hidden>Loading jobs…</div>
     <div id="calendarError" class="alert alert-danger py-2" hidden>
@@ -321,7 +302,7 @@
             <b>{{ r.display_name }}</b>
             <span class="badge bg-light text-primary">{{ r.service_name }}</span>
             {% if r.wanted_by %}<span class="badge bg-warning text-dark">Wanted by {{ r.wanted_by|date:"d M Y" }}</span>{% endif %}
-            <div class="text-muted small">{% if r.display_location %}{{ r.display_location }} &middot; {% endif %}{% if r.phone %}{{ r.phone }} &middot; {% endif %}Added {{ r.created_at|date:"d M" }}{% if r.requested_by %} by {{ r.requested_by.get_full_name|default:r.requested_by.username }}{% endif %}</div>
+            <div class="text-muted small">{% if r.display_location %}{{ r.display_location }} &middot; {% endif %}{% if r.phone %}{{ r.phone }} &middot; {% endif %}Added {{ r.created_at|date:"d M" }}{% if r.requested_by %} by {% firstof r.requested_by.get_full_name r.requested_by.username %}{% endif %}</div>
             {% if r.note %}<div class="small">{{ r.note|linebreaksbr }}</div>{% endif %}
         </div>
         {% if not read_only %}<a class="btn btn-primary btn-sm" href="{% url 'add_schedule' %}?request={{ r.id }}">Schedule it</a>{% endif %}
@@ -346,7 +327,7 @@ const STATUS_COLORS = {
     Cancelled: '#dc3545',
 };
 
-const CALENDAR_KIND = "{% if kind == 'services' %}services{% else %}cleaning{% endif %}";
+const CALENDAR_KIND = "";      // one calendar for everything; the "Show:" list picks one service
 
 let calendar;
 let currentEvent = null;
@@ -365,7 +346,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 type: 'list',
                 duration: { days: 30 },
                 buttonText: 'List',
-                noEventsContent: CALENDAR_KIND === 'services' ? 'No service visits in the next 30 days' : 'No cleanings in the next 30 days',
+                noEventsContent: 'No visits in the next 30 days',
             },
         },
 
@@ -385,7 +366,7 @@ document.addEventListener('DOMContentLoaded', function () {
             extraParams: function () {
                 const filter = document.getElementById('serviceFilter');
                 return {
-                    type: CALENDAR_KIND,                 // 'cleaning' or 'services'
+                    type: CALENDAR_KIND,
                     service: filter ? filter.value : '',
                 };
             },
@@ -409,7 +390,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         eventTimeFormat: { hour: 'numeric', minute: '2-digit', meridiem: 'short' },
 
-        noEventsContent: CALENDAR_KIND === 'services' ? 'No service visits scheduled' : 'No cleanings scheduled',
+        noEventsContent: 'No visits scheduled',
 
         editable: {% if read_only %}false{% else %}true{% endif %},
         eventStartEditable: {% if read_only %}false{% else %}true{% endif %},
