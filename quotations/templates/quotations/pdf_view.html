@@ -47,23 +47,33 @@ function getBlob() {
   return blobPromise;
 }
 
+var readyFile = null;          // the PDF as a File, made as soon as it has loaded, so Share can open the phone's share sheet at once (a wait before it can make the phone refuse)
+getBlob().then(function (b) { readyFile = new File([b], PDF_NAME, {type: "application/pdf"}); }).catch(function () {});
+
+function saveCopy(blob) {
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = PDF_NAME;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
 document.getElementById("share").addEventListener("click", async function () {
   var btn = this, label = btn.textContent;
-  btn.disabled = true; btn.textContent = "Preparing...";
+  if (btn.disabled) return;
   try {
-    var blob = await getBlob();
-    var file = new File([blob], PDF_NAME, {type: "application/pdf"});
-    if (navigator.canShare && navigator.canShare({files: [file]})) {
-      await navigator.share({files: [file], title: PDF_NAME});
+    if (readyFile && navigator.canShare && navigator.canShare({files: [readyFile]})) {
+      btn.disabled = true;
+      await navigator.share({files: [readyFile], title: PDF_NAME});      // straight from the tap, nothing awaited before it
     } else {
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = PDF_NAME;
-      document.body.appendChild(a); a.click(); a.remove();
+      btn.disabled = true; btn.textContent = "Preparing...";
+      saveCopy(await getBlob());                                           // this phone cannot share files: save it instead
     }
   } catch (e) {
-    if (!e || e.name !== "AbortError") alert("Could not share the PDF. Please try again.");
+    if (!e || e.name !== "AbortError") {
+      try { saveCopy(await getBlob()); btn.textContent = "Saved to downloads"; setTimeout(function () { btn.textContent = label; }, 2500); }
+      catch (e2) { alert("Could not share or save the PDF (" + (e && e.name ? e.name : "error") + "). Use Open it directly below."); }
+    }
   }
-  btn.disabled = false; btn.textContent = label;
+  btn.disabled = false; if (btn.textContent === "Preparing...") btn.textContent = label;
 });
 
 (async function () {
