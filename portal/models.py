@@ -990,3 +990,18 @@ class SiteUpdate(models.Model):
 
     def __str__(self):
         return "%s - %s (%s)" % (self.team, self.place, self.date)
+
+
+class TeamContact(models.Model):
+    """The team's phone book (the Team tile): a name and one or two numbers.  Add or change people in the admin, nothing else to do."""
+    name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=30)
+    phone2 = models.CharField("second number", max_length=30, blank=True)
+    active = models.BooleanField(default=True)
+    sort = models.PositiveIntegerField(default=0, help_text="Smaller numbers come first.")
+
+    class Meta:
+        ordering = ["sort", "name"]
+
+    def __str__(self):
+        return "%s (%s)" % (self.name, self.phone)

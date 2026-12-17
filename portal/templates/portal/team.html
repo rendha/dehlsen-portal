@@ -1,0 +1,20 @@
+{% extends "portal/base.html" %}
+{% block title %}Team · Dehlsen Energy{% endblock %}
+{% block head %}<style>
+.tm{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.tm h3{margin:0 0 6px;font-size:16px}
+.tm .nr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.tm .nr:first-of-type{border-top:0}
+.tm .no{flex:1;font-size:17px;font-weight:600;letter-spacing:.5px;color:var(--ink)}
+.tm .nr a{border-radius:8px;padding:7px 14px;font-size:13px;text-decoration:none;font-weight:600}
+.tm .c{background:var(--blue);color:#fff}.tm .w{border:1px solid var(--blue);color:var(--blue)}
+.tm-s{display:flex;gap:8px;margin:0 0 12px}.tm-s input{flex:1;min-width:0}
+</style>{% endblock %}
+{% block body %}<div class="app">
+<div class="top"><div><h1>Team</h1><small>{{ count }} {{ count|pluralize:"person,people" }} &middot; tap Call or WhatsApp</small></div><a class="pill" href="{% url 'home' %}">&lsaquo; Home</a></div>
+<div style="max-width:640px;margin:auto">
+<form class="tm-s" method="get"><input type="search" name="q" value="{{ q }}" placeholder="Search a name or number" aria-label="Search"><button class="btn" type="submit">Search</button></form>
+{% for p in people %}<div class="tm"><h3>{{ p.name }}</h3>
+{% for n in p.numbers %}<div class="nr"><span class="no">{{ n.shown }}</span><a class="c" href="tel:{{ n.tel }}">Call</a><a class="w" href="https://wa.me/{{ n.wa }}" target="_blank" rel="noopener">WhatsApp</a></div>{% endfor %}
+</div>{% empty %}<div class="card" style="text-align:center;color:var(--mut)">{% if q %}Nobody matches &ldquo;{{ q }}&rdquo;.{% else %}No numbers added yet.{% endif %}</div>{% endfor %}
+</div></div>{% endblock %}

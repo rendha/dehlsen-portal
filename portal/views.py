@@ -97,7 +97,7 @@ def leads(request):
         items = [l for l in items if (l.stage == "confirmed") == (res == "won") and (res == "won" or l.lost or l.stage == "lost")]
     for l in items:
         l.won = l.stage == "confirmed"                 # Won leads go to the bottom, under their own heading
-    items = _attach_track(sorted(items, key=lambda l: (l.done, l.won, order[l.priority], -l.created_at.timestamp())))
+    items = _attach_track(sorted(items, key=lambda l: (l.done, l.won, -l.created_at.timestamp())))      # newest lead first (done and Won ones stay at the bottom)
     who_name = ""
     if who.isdigit() and head:
         u = User.objects.filter(pk=int(who)).first()

@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 
-from .models import Meeting, BDA, Campaign, Collection, Payment, Lead, SiteDetails, Place, Profile, ProjectWork, PushSubscription, SalesTarget, Task, TaskPerson, TaskType
+from .models import Meeting, BDA, Campaign, Collection, Payment, Lead, SiteDetails, Place, Profile, ProjectWork, PushSubscription, SalesTarget, Task, TaskPerson, TaskType, TeamContact
 
 User = get_user_model()
 
@@ -122,3 +122,10 @@ class MeetingAdmin(admin.ModelAdmin):
     list_filter = ("status",)
     search_fields = ("title", "venue")
 
+
+@admin.register(TeamContact)
+class TeamContactAdmin(admin.ModelAdmin):
+    """The Team tile's phone book: add a person, change a number, or untick Active to hide someone who has left."""
+    list_display = ("name", "phone", "phone2", "active", "sort")
+    list_editable = ("phone", "phone2", "active", "sort")
+    search_fields = ("name", "phone", "phone2")

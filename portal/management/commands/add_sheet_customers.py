@@ -36,7 +36,8 @@ SHEET = [
 
 
 # the sheet spells these differently from the portal; they are the same customers (confirmed by the owner), so the portal's spelling is kept
-ALIASES = {_compact("Kuthiravattam Majid"): "KUTHIRAVATTOM MASJID (MAYIN ALI)", _compact("MOIEEN TOWER"): "MOIDEEN TOWER", _compact("Sayid Shameem"): "SAYED SHAMEEM"}
+ALIASES = {_compact("Kuthiravattam Majid"): "KUTHIRAVATTOM MASJID (MAYIN ALI)", _compact("MOIEEN TOWER"): "MOIDEEN TOWER", _compact("Sayid Shameem"): "SAYED SHAMEEM",
+           _compact("IMDADSHA"): "IMDADULLAH SHAH"}
 
 
 def _money(n):
