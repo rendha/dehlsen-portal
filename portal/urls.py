@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.urls import path
 
-from . import onsite, team, attendance, campaigns, payroll, crew, customers, gallery, loans, meetings, project_work, views, project_dashboard, leadlink, tracking, lead_report, viewmode, ai_views
+from . import onsite, team, locate, attendance, campaigns, payroll, crew, customers, gallery, loans, meetings, project_work, views, project_dashboard, leadlink, tracking, lead_report, viewmode, ai_views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -118,6 +118,9 @@ urlpatterns = [
     path("onsite/<int:pk>/delete/", onsite.delete, name="onsite_delete"),
     path("onsite/photo/<int:pk>/<str:which>/", onsite.photo, name="onsite_photo"),
     path("team/", team.home, name="team"),
+    path("locate/", locate.home, name="locate"),
+    path("locate/fill/", locate.fill, name="locate_fill"),
+    path("locate/pin/<int:pk>/", locate.pin, name="locate_pin"),
     # the files that make the site installable as an app on a phone (one for the whole site)
     path("manifest.webmanifest", views.manifest, name="manifest"),
     path("sw.js", views.service_worker, name="service_worker"),

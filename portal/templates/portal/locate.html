@@ -1,0 +1,59 @@
+{% extends "portal/base.html" %}
+{% block title %}Locate our customer · Dehlsen Energy{% endblock %}
+{% block head %}<style>
+.lc-box{max-width:760px;margin:auto}
+.lc-s{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}.lc-s input[type=search]{flex:1;min-width:200px;margin:0}.lc-s select{width:auto;margin:0}.lc-s .btn{width:auto}
+.lc-h{font-size:13px;color:var(--mut);margin:0 0 12px}
+.lc-w{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
+.lc-r{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.lc-r:first-of-type{border-top:0}
+.lc-r .nm{flex:1;min-width:0}.lc-r .nm b{display:block}.lc-r .nm small{color:var(--mut)}
+.lc-km{font-weight:700;color:var(--blue);white-space:nowrap}.lc-km.a{color:var(--mut);font-weight:600}
+.lc-r a.mp{font-size:13px;color:var(--blue);text-decoration:none;border:1px solid var(--blue);border-radius:8px;padding:5px 10px}
+.lc-t{margin:0 0 4px;font-size:15px}.lc-n{font-size:12px;color:var(--mut);margin:0 0 6px}
+.lc-pin{display:flex;gap:6px;margin-top:6px}.lc-pin input{margin:0;flex:1;min-width:0}.lc-pin button{width:auto;padding:8px 14px}
+.lc-m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:13px}
+.lc-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0}.lc-bar i{display:block;height:100%;background:var(--blue)}
+.msg,.note{padding:10px 12px;border-radius:10px;margin:0 0 10px;font-size:14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--blue)}
+</style>{% endblock %}
+{% block body %}<div class="app">
+<div class="top"><div><h1>Locate our customer</h1><small>Our installations near a new client</small></div><a class="pill" href="{% url 'home' %}">&lsaquo; Home</a></div>
+<div class="lc-box">
+{% for m in messages %}<div class="msg">{{ m }}</div>{% endfor %}
+<form class="lc-s" method="get">
+<input type="search" name="q" value="{{ q }}" placeholder="Google Maps link, place name, or a customer" aria-label="Search">
+<select name="radius" aria-label="Distance">{% for r in radii %}<option value="{{ r }}"{% if r == radius %} selected{% endif %}>{{ r }} km</option>{% endfor %}</select>
+<button class="btn" type="submit">Search</button></form>
+<p class="lc-h">Best: paste the new client&rsquo;s Google Maps link (exact). A place name also works; check the spot it found.</p>
+
+{% if centre %}
+<div class="lc-w"><b>Searching around: {{ label }}</b>
+{% if kind == "place" %}<br><small>The map found: {{ found }}</small><br><a href="{{ centre_map }}" target="_blank" rel="noopener">Open this spot on the map to confirm</a>. If it is the wrong place, paste the Maps link instead.
+{% elif kind == "link" %}<br><small>Exact, from the link.</small> <a href="{{ centre_map }}" target="_blank" rel="noopener">Open on map</a>
+{% else %}<br><a href="{{ centre_map }}" target="_blank" rel="noopener">Open on map</a>{% endif %}</div>
+
+<div class="card"><h3 class="lc-t">Exact &middot; within {{ radius|floatformat:"-1" }} km ({{ exact_in|length }})</h3>
+<p class="lc-n">Pinned from a Google Maps link. Distances are straight-line, not by road.</p>
+{% for r in exact_in %}<div class="lc-r"><div class="nm"><b>{{ r.w.name }}</b><small>{{ r.w.location }}{% if r.w.kw %} &middot; {{ r.w.kw }} kW{% endif %}{% if r.w.project_id %} &middot; {{ r.w.project_id }}{% endif %}</small></div><span class="lc-km">{{ r.km }} km</span><a class="mp" href="{{ r.map }}" target="_blank" rel="noopener">Map</a></div>
+{% empty %}<div class="lc-n">No exact installation within {{ radius|floatformat:"-1" }} km.</div>
+{% for r in outside %}{% if forloop.first %}<div class="lc-n">Nearest ones further away:</div>{% endif %}<div class="lc-r"><div class="nm"><b>{{ r.w.name }}</b><small>{{ r.w.location }}</small></div><span class="lc-km">{{ r.km }} km</span><a class="mp" href="{{ r.map }}" target="_blank" rel="noopener">Map</a></div>{% endfor %}{% endfor %}</div>
+
+{% if approx_in %}<div class="card"><h3 class="lc-t">Approximate &middot; guessed from the address ({{ approx_in|length }})</h3>
+<p class="lc-n">No map link for these, so the distance is only a rough guide. Add the link below to make them exact.</p>
+{% for r in approx_in %}<div class="lc-r"><div class="nm"><b>{{ r.w.name }}</b><small>{{ r.w.location }}</small></div><span class="lc-km a">about {{ r.km }} km</span><a class="mp" href="{{ r.map }}" target="_blank" rel="noopener">Map</a></div>{% endfor %}</div>{% endif %}
+
+{% if area %}<div class="card"><h3 class="lc-t">No pin yet, but same area ({{ area|length }})</h3>
+<p class="lc-n">Matched by the place name in their address.</p>
+{% for w in area %}<div class="lc-r"><div class="nm"><b>{{ w.name }}</b><small>{{ w.location }}{% if w.site_address %} &middot; {{ w.site_address|truncatechars:60 }}{% endif %}</small></div></div>{% endfor %}</div>{% endif %}
+{% endif %}
+
+<div class="lc-m"><b>Pins on file:</b> {{ n_exact }} exact, {{ n_guess }} approximate, {{ n_none }} none, of {{ total }} customers.
+<div class="lc-bar"><i style="width:{% widthratio n_exact total 100 %}%"></i></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+<form method="post" action="{% url 'locate_fill' %}" style="margin:0">{% csrf_token %}<button class="btn auto" type="submit" style="padding:8px 14px">Find locations (5 at a time)</button></form>
+<a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}missing={% if showmiss %}0{% else %}1{% endif %}" class="btn w auto" style="padding:8px 14px">{% if showmiss %}Hide{% else %}Show{% endif %} customers without an exact pin ({{ n_missing }})</a></div></div>
+
+{% if showmiss %}<div class="card"><h3 class="lc-t">Without an exact pin</h3>
+<p class="lc-n">Paste the Google Maps link (or latitude, longitude) to make a customer exact. First 60 shown.</p>
+{% for w in missing %}<div style="padding:10px 0;border-top:1px solid var(--line)"><b>{{ w.name }}</b> <small style="color:var(--mut)">{{ w.location }}{% if w.lat is not None %} &middot; approximate{% else %} &middot; no pin{% endif %}</small>
+<form class="lc-pin" method="post" action="{% url 'locate_pin' w.pk %}">{% csrf_token %}<input type="text" name="link" placeholder="Paste Google Maps link" aria-label="Maps link"><button class="btn" type="submit">Save</button></form></div>{% endfor %}</div>{% endif %}
+</div></div>{% endblock %}

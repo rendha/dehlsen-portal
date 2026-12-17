@@ -160,6 +160,61 @@ def _nominatim_search(query):
     return float(data[0]['lat']), float(data[0]['lon'])
 
 
+KERALA_BOX = (8.0, 13.0, 74.5, 77.5)       # lat min/max, lng min/max
+_TOO_BROAD = {'kozhikode', 'calicut', 'kerala', 'india', 'kozhikode district', 'kozhikode city', 'malappuram', 'wayanad',
+              'kannur', 'thrissur', 'ernakulam', 'palakkad', 'kasaragod'}
+
+
+@lru_cache(maxsize=512)
+def _nominatim_detail(query):
+    """Up to 5 results as ((lat, lng, display_name, name), ...). () when nothing, or the service is down."""
+    if not _service_available():
+        return ()
+    try:
+        response = requests.get(
+            NOMINATIM_URL + '/search',
+            params={'q': query, 'format': 'json', 'limit': 5, 'countrycodes': 'in', 'addressdetails': 0, 'namedetails': 0,
+                    'viewbox': '74.7,12.9,77.6,8.1'},     # leans toward Kerala, does not exclude other places
+            headers={'User-Agent': USER_AGENT},
+            timeout=LOOKUP_TIMEOUT,
+        )
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError):
+        _mark_failure()
+        return ()
+    out = []
+    for d in data:
+        try:
+            out.append((float(d['lat']), float(d['lon']), d.get('display_name', ''), (d.get('name') or '').strip()))
+        except (KeyError, ValueError, TypeError):
+            continue
+    return tuple(out)
+
+
+def geocode_checked(text):
+    """
+    Looks a typed place up and says what it found, so the page can show it for the person to confirm.
+    Returns {'lat', 'lng', 'found'} or None.  Refuses results outside Kerala and results that are only the
+    city / district centre (which is what a failed lookup quietly falls back to).
+    """
+    text = ' '.join((text or '').split())
+    if len(text) < 3:
+        return None
+    typed = text.lower()
+    tries = [f'{text}, Kerala, India', f'{text}, {GEOCODE_REGION}', text] if 'kerala' not in typed else [text]
+    for query in tries:
+        for lat, lng, shown, name in _nominatim_detail(query):
+            if not (KERALA_BOX[0] <= lat <= KERALA_BOX[1] and KERALA_BOX[2] <= lng <= KERALA_BOX[3]):
+                continue
+            if name.lower() in _TOO_BROAD and name.lower() not in typed:
+                continue          # asked for a village, got the district: not a real match
+            return {'lat': lat, 'lng': lng, 'found': shown}
+        if not _service_available():
+            break
+    return None
+
+
 def geocode_place(text):
     """
     Approximate coordinates for a place name or address.
@@ -170,7 +225,21 @@ def geocode_place(text):
     if len(text) < 3:
         return None
 
-    return _nominatim_search(f'{text}, {GEOCODE_REGION}')
+    # Nearest first (Kozhikode), then all Kerala, then the text alone. Before, a place
+    # outside Kozhikode district found nothing because only the first try was made.
+    tries = []
+    if 'kerala' not in text.lower():
+        tries.append(f'{text}, {GEOCODE_REGION}')
+        tries.append(f'{text}, Kerala, India')
+    tries.append(text)
+
+    for query in tries:
+        found = _nominatim_search(query)
+        if found and 8.0 <= found[0] <= 13.0 and 74.5 <= found[1] <= 77.5:   # must be inside Kerala
+            return found
+        if not _service_available():
+            break
+    return None
 
 
 @lru_cache(maxsize=256)

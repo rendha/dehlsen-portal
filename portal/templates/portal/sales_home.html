@@ -12,7 +12,7 @@
 <div class="grid4">
 <a class="tile" href="{% url 'leads' %}"><div class="ic" style="background:#d64545">&#9733;</div><h3>Leads</h3><p>Calls, site visits, priority, lead report</p></a>
 <a class="tile" href="/sales/"><div class="ic" style="background:var(--blue)">&#8377;</div><h3>Quotation</h3><p>New quotation, reports, hybrid calculator</p></a>
-<a class="tile" href="/service/canvassing/"><div class="ic" style="background:#0f9d9a">&#128205;</div><h3>Locate our customer</h3><p>Find our installations near a new client</p></a>
+<a class="tile" href="{% url 'locate' %}"><div class="ic" style="background:#0f9d9a">&#128205;</div><h3>Locate our customer</h3><p>Find our installations near a new client</p></a>
 <a class="tile" href="{% url 'feasibility_list' %}"><div class="ic" style="background:#2f6db5">&#9889;</div><h3>KSEB services</h3><p>Check feasibility, view the electricity bill</p></a>
 <a class="tile" href="{% url 'gallery' %}"><div class="ic" style="background:#e08a1e">&#128247;</div><h3>Gallery</h3><p>Our installations, to show a customer</p></a>
 {% if show_summary %}<a class="tile" href="{% url 'campaign_list' %}"><div class="ic" style="background:#0f9d9a">&#128227;</div><h3>Campaigns</h3><p>Where leads come from, and what each campaign brought</p></a>
