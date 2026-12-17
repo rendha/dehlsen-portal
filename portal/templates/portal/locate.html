@@ -79,18 +79,18 @@
  var msg=document.getElementById('goMsg'),running=false,stop=false;
  function loop(url,label,btns){
   if(running){stop=true;msg.textContent='Stopping after this step...';return}
-  running=true;stop=false;var total=0,tries=0;btns.forEach(function(b){b.disabled=true});
+  running=true;stop=false;var total=0,tries=0,errs=0;btns.forEach(function(b){b.disabled=true});
   var sb=document.createElement('button');sb.className='btn w auto';sb.style.cssText='padding:4px 10px;font-size:12px;margin-left:8px';sb.textContent='Stop';
   sb.onclick=function(){stop=true;msg.textContent='Stopping after this step...'};
   function step(){
    if(stop){return fin('Stopped. '+total+' done so far. Reload to see the numbers.')}
    var fd=new FormData();fd.append('ajax','1');fd.append('csrfmiddlewaretoken',tok());
    fetch(url,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){
-     total+=d.done;msg.textContent=label+': '+total+' done, '+d.left+' still to go...';msg.appendChild(sb);
+     errs=0;total+=d.done;msg.textContent=label+': '+total+' done, '+d.left+' still to go...';msg.appendChild(sb);
      if(d.left===0)return fin('All done: '+total+' handled. Reload to see the numbers.');
      if(d.done===0){tries++;if(tries>=3)return fin('Stopped: nothing more could be done ('+d.left+' left, probably no readable link or address). Reload to see the numbers.')}else tries=0;
      step();
-   }).catch(function(e){fin('Stopped on an error ('+e.message+'). '+total+' done. Wait a minute and press again.')});
+   }).catch(function(e){errs++;if(errs<=4&&!stop){msg.textContent='Server busy ('+e.message+'), trying again in 6 seconds... ('+total+' done so far)';setTimeout(step,6000)}else fin('Stopped on an error ('+e.message+'). '+total+' done. Wait a minute and press again.')});
   }
   function fin(t){running=false;btns.forEach(function(b){b.disabled=false});msg.textContent=t}
   step();

@@ -117,7 +117,7 @@ def home(request):
 
 @require_POST
 def fill(request):
-    """Places customers until about 12 seconds are used (the server gives up near 30), then stops.
+    """Places customers until about 7 seconds are used (a slow step must stay well under the server's limit), then stops.
     Map link -> exact; else address text -> approximate.  Press again for the next ones."""
     t0 = time.time()
     todo = ProjectWork.objects.filter(geo_exact=False).filter(
@@ -125,7 +125,7 @@ def fill(request):
     skip = set(request.session.get("locate_failed", []))
     ex = ap = 0; failed = []; done = 0
     for w in todo.exclude(id__in=skip)[:60]:
-        if time.time() - t0 > 12:
+        if time.time() - t0 > 7:
             break
         done += 1
         c = coords_from_text(w.map_link) if w.map_link else None
@@ -155,12 +155,12 @@ def fill(request):
 
 @require_POST
 def check(request):
-    """Compares each exact pin with where its written address falls on the map (~12 s per press)."""
+    """Compares each exact pin with where its written address falls on the map (~7 s per press)."""
     t0 = time.time()
     todo = _checkable().filter(geo_checked=False).order_by("id")
     done = flagged = 0
     for w in todo[:60]:
-        if time.time() - t0 > 12 or not _service_available():
+        if time.time() - t0 > 7 or not _service_available():
             break
         text = " ".join(filter(None, [w.location, w.site_address]))
         gap = None
