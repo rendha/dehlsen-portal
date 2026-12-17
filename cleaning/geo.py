@@ -192,7 +192,7 @@ def _nominatim_detail(query):
     return tuple(out)
 
 
-def geocode_checked(text):
+def geocode_checked(text, max_tries=3):
     """
     Looks a typed place up and says what it found, so the page can show it for the person to confirm.
     Returns {'lat', 'lng', 'found'} or None.  Refuses results outside Kerala and results that are only the
@@ -203,7 +203,7 @@ def geocode_checked(text):
         return None
     typed = text.lower()
     tries = [f'{text}, Kerala, India', f'{text}, {GEOCODE_REGION}', text] if 'kerala' not in typed else [text]
-    for query in tries:
+    for query in tries[:max_tries]:
         for lat, lng, shown, name in _nominatim_detail(query):
             if not (KERALA_BOX[0] <= lat <= KERALA_BOX[1] and KERALA_BOX[2] <= lng <= KERALA_BOX[3]):
                 continue

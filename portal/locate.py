@@ -101,19 +101,24 @@ def home(request):
 
 @require_POST
 def fill(request):
-    """One click handles a few customers: map link -> exact; else address text -> approximate."""
+    """Places customers until about 12 seconds are used (the server gives up near 30), then stops.
+    Map link -> exact; else address text -> approximate.  Press again for the next ones."""
+    t0 = time.time()
     todo = ProjectWork.objects.filter(geo_exact=False).filter(
         Q(lat__isnull=True) | (~Q(map_link="") & Q(map_link__isnull=False))).order_by("id")
     skip = set(request.session.get("locate_failed", []))
-    ex = ap = 0; failed = []
-    for w in todo.exclude(id__in=skip)[:BATCH]:
+    ex = ap = 0; failed = []; done = 0
+    for w in todo.exclude(id__in=skip)[:60]:
+        if time.time() - t0 > 12:
+            break
+        done += 1
         c = coords_from_text(w.map_link) if w.map_link else None
         if c:
             w.lat, w.lng, w.geo_exact = c[0], c[1], True
             ex += 1
         elif w.lat is None:
             text = " ".join(filter(None, [w.location, w.site_address]))
-            g = geocode_checked(text) if text else None
+            g = geocode_checked(text, max_tries=1) if text else None     # one lookup each keeps it quick
             time.sleep(1.1)
             if g:
                 w.lat, w.lng, w.geo_exact = g["lat"], g["lng"], False
@@ -124,7 +129,9 @@ def fill(request):
             failed.append(w.id); continue
         w.save(update_fields=["lat", "lng", "geo_exact"])
     request.session["locate_failed"] = list(skip | set(failed))
-    messages.success(request, "%d exact from map links, %d approximate from address, %d could not be placed. Press again for the next few." % (ex, ap, len(failed)))
+    left = todo.exclude(id__in=request.session["locate_failed"]).count()
+    messages.success(request, "Did %d: %d exact from map links, %d approximate from address, %d could not be placed. %s" % (
+        done, ex, ap, len(failed), ("%d still to do: press again." % left) if left else "All done."))
     return redirect("locate")
 
 

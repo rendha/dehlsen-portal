@@ -49,7 +49,7 @@
 <div class="lc-m"><b>Pins on file:</b> {{ n_exact }} exact, {{ n_guess }} approximate, {{ n_none }} none, of {{ total }} customers.
 <div class="lc-bar"><i style="width:{% widthratio n_exact total 100 %}%"></i></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-<form method="post" action="{% url 'locate_fill' %}" style="margin:0">{% csrf_token %}<button class="btn auto" type="submit" style="padding:8px 14px">Find locations (5 at a time)</button></form>
+<form method="post" action="{% url 'locate_fill' %}" style="margin:0">{% csrf_token %}<button class="btn auto" type="submit" style="padding:8px 14px">Find locations</button></form>
 <a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}missing={% if showmiss %}0{% else %}1{% endif %}" class="btn w auto" style="padding:8px 14px">{% if showmiss %}Hide{% else %}Show{% endif %} customers without an exact pin ({{ n_missing }})</a></div></div>
 
 {% if showmiss %}<div class="card"><h3 class="lc-t">Without an exact pin</h3>
