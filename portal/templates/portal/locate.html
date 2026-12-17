@@ -49,11 +49,55 @@
 <div class="lc-m"><b>Pins on file:</b> {{ n_exact }} exact, {{ n_guess }} approximate, {{ n_none }} none, of {{ total }} customers.
 <div class="lc-bar"><i style="width:{% widthratio n_exact total 100 %}%"></i></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-<form method="post" action="{% url 'locate_fill' %}" style="margin:0">{% csrf_token %}<button class="btn auto" type="submit" style="padding:8px 14px">Find locations</button></form>
-<a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}missing={% if showmiss %}0{% else %}1{% endif %}" class="btn w auto" style="padding:8px 14px">{% if showmiss %}Hide{% else %}Show{% endif %} customers without an exact pin ({{ n_missing }})</a></div></div>
+<button class="btn auto" type="button" id="goFill" style="padding:8px 14px">Find locations (keep going)</button>
+<a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}missing={% if showmiss %}0{% else %}1{% endif %}" class="btn w auto" style="padding:8px 14px">{% if showmiss %}Hide{% else %}Show{% endif %} without an exact pin ({{ n_missing }})</a></div>
+<hr style="border:0;border-top:1px solid var(--line);margin:12px 0">
+<b>Map vs address:</b> {{ n_checked }} checked, {{ n_unchecked }} still to check, <b>{{ n_differ }}</b> look different (more than {{ gap_km }} km apart).<br><small style="color:var(--mut)">Only customers with a full written address are checked; {{ n_noaddr }} exact-pin customers have none, so they are skipped.</small>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+<button class="btn auto" type="button" id="goCheck" style="padding:8px 14px">Check map vs address (keep going)</button>
+<a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}differ={% if showdiff %}0{% else %}1{% endif %}" class="btn w auto" style="padding:8px 14px">{% if showdiff %}Hide{% else %}Show{% endif %} the ones that differ ({{ n_differ }})</a></div>
+<div id="goMsg" class="lc-n" style="margin-top:8px"></div>
+<form id="csrfHolder" style="display:none">{% csrf_token %}</form>
+<form method="post" action="{% url 'locate_fill' %}" style="margin:8px 0 0"><span class="lc-n">One step at a time instead:</span> {% csrf_token %}<button class="btn w auto" type="submit" style="padding:4px 10px;font-size:12px">Find 1 batch</button></form>
+</div>
+
+{% if showdiff %}<div class="card"><h3 class="lc-t">Map and address differ ({{ n_differ }})</h3>
+<p class="lc-n">The Google Maps pin is far from where the written address falls on the map. Either may be wrong: open the map to see, then paste the right Maps link if the pin is off. The address lookup is a guess, so some are false alarms. First 60 shown.</p>
+{% for w in differ %}<div style="padding:10px 0;border-top:1px solid var(--line)"><div style="display:flex;gap:10px;align-items:center"><div class="nm" style="flex:1;min-width:0"><b>{{ w.name }}</b><br><small style="color:var(--mut)">{{ w.location }}{% if w.site_address %} &middot; {{ w.site_address|truncatechars:60 }}{% endif %}</small></div><span class="lc-km">{{ w.geo_gap_km|floatformat:"-1" }} km</span><a class="mp" style="font-size:13px;color:var(--blue);text-decoration:none;border:1px solid var(--blue);border-radius:8px;padding:5px 10px" href="https://www.google.com/maps?q={{ w.lat }},{{ w.lng }}" target="_blank" rel="noopener">Pin on map</a></div>
+<form class="lc-pin" method="post" action="{% url 'locate_pin' w.pk %}">{% csrf_token %}<input type="hidden" name="back" value="differ"><input type="text" name="link" placeholder="Paste the correct Google Maps link" aria-label="Maps link"><button class="btn" type="submit">Save</button></form></div>
+{% empty %}<div class="lc-n">None differ so far.</div>{% endfor %}</div>{% endif %}
+
+{% if showmiss %}0{% else %}1{% endif %}" class="btn w auto" style="padding:8px 14px">{% if showmiss %}Hide{% else %}Show{% endif %} customers without an exact pin ({{ n_missing }})</a></div></div>
 
 {% if showmiss %}<div class="card"><h3 class="lc-t">Without an exact pin</h3>
 <p class="lc-n">Paste the Google Maps link (or latitude, longitude) to make a customer exact. First 60 shown.</p>
 {% for w in missing %}<div style="padding:10px 0;border-top:1px solid var(--line)"><b>{{ w.name }}</b> <small style="color:var(--mut)">{{ w.location }}{% if w.lat is not None %} &middot; approximate{% else %} &middot; no pin{% endif %}</small>
 <form class="lc-pin" method="post" action="{% url 'locate_pin' w.pk %}">{% csrf_token %}<input type="text" name="link" placeholder="Paste Google Maps link" aria-label="Maps link"><button class="btn" type="submit">Save</button></form></div>{% endfor %}</div>{% endif %}
+<script>
+(function(){
+ var tok=function(){var e=document.querySelector('#csrfHolder [name=csrfmiddlewaretoken]');return e?e.value:''};
+ var msg=document.getElementById('goMsg'),running=false,stop=false;
+ function loop(url,label,btns){
+  if(running){stop=true;msg.textContent='Stopping after this step...';return}
+  running=true;stop=false;var total=0,tries=0;btns.forEach(function(b){b.disabled=true});
+  var sb=document.createElement('button');sb.className='btn w auto';sb.style.cssText='padding:4px 10px;font-size:12px;margin-left:8px';sb.textContent='Stop';
+  sb.onclick=function(){stop=true;msg.textContent='Stopping after this step...'};
+  function step(){
+   if(stop){return fin('Stopped. '+total+' done so far. Reload to see the numbers.')}
+   var fd=new FormData();fd.append('ajax','1');fd.append('csrfmiddlewaretoken',tok());
+   fetch(url,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){
+     total+=d.done;msg.textContent=label+': '+total+' done, '+d.left+' still to go...';msg.appendChild(sb);
+     if(d.left===0)return fin('All done: '+total+' handled. Reload to see the numbers.');
+     if(d.done===0){tries++;if(tries>=3)return fin('Stopped: nothing more could be done ('+d.left+' left, probably no readable link or address). Reload to see the numbers.')}else tries=0;
+     step();
+   }).catch(function(e){fin('Stopped on an error ('+e.message+'). '+total+' done. Wait a minute and press again.')});
+  }
+  function fin(t){running=false;btns.forEach(function(b){b.disabled=false});msg.textContent=t}
+  step();
+ }
+ var f=document.getElementById('goFill'),c=document.getElementById('goCheck');
+ if(f)f.onclick=function(){loop('{% url "locate_fill" %}','Finding locations',[c])};
+ if(c)c.onclick=function(){loop('{% url "locate_check" %}','Checking',[f])};
+})();
+</script>
 </div></div>{% endblock %}

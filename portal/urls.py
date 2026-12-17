@@ -120,6 +120,7 @@ urlpatterns = [
     path("team/", team.home, name="team"),
     path("locate/", locate.home, name="locate"),
     path("locate/fill/", locate.fill, name="locate_fill"),
+    path("locate/check/", locate.check, name="locate_check"),
     path("locate/pin/<int:pk>/", locate.pin, name="locate_pin"),
     # the files that make the site installable as an app on a phone (one for the whole site)
     path("manifest.webmanifest", views.manifest, name="manifest"),

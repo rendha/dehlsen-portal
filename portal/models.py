@@ -438,6 +438,8 @@ class ProjectWork(models.Model):
     lat = models.FloatField(null=True, blank=True, help_text="Map position, for Locate our customer")
     lng = models.FloatField(null=True, blank=True)
     geo_exact = models.BooleanField(default=False, help_text="True = from a Google Maps link / pin; False = guessed from the address")
+    geo_checked = models.BooleanField(default=False, help_text="The pin has been compared with the written address")
+    geo_gap_km = models.FloatField(null=True, blank=True, help_text="How far the pin is from where the written address falls on the map")
     system = models.CharField(max_length=40, blank=True)
     panel_make = models.CharField(max_length=60, blank=True)
     inverter_make = models.CharField(max_length=60, blank=True)
