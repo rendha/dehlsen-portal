@@ -65,6 +65,8 @@
                 <a href="{{ schedule.site.google_map_link }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">🗺️ Map</a>
             {% endif %}
 
+            <a href="{% url 'onsite_new' %}?job={{ schedule.id }}" class="btn btn-outline-primary btn-sm">&#128248; Photo &amp; update</a>
+
             <span id="accept-{{ schedule.id }}" class="ms-auto d-flex align-items-center gap-2">
                 {% if schedule.accepted_at %}
                     <span class="small text-success fw-semibold">✔ Accepted</span>

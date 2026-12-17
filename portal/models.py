@@ -981,6 +981,7 @@ class SiteUpdate(models.Model):
     site_photo = models.BinaryField(null=True, blank=True)
     has_team_photo = models.BooleanField(default=False)
     has_site_photo = models.BooleanField(default=False)
+    schedule_id = models.PositiveIntegerField(null=True, blank=True, db_index=True, help_text="the Service job (My jobs) this line came from")
     added_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)

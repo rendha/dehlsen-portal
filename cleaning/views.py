@@ -268,10 +268,8 @@ def schedule_changes_view(request):
 
 
 @owner_required
-def schedule_view(request):
-    # Two calendars on one page: ?type=cleaning (default) or ?type=services
-    kind = 'services' if request.GET.get('type') == 'services' else 'cleaning'
-
+def _one_calendar(request, **extra):
+    """Cleaning and every other service on ONE calendar; the "Show:" list picks one service.  An old ?type=cleaning link opens with Cleaning picked."""
     services = (
         ServiceType.objects
         .exclude(name__iexact='cleaning')
@@ -279,29 +277,19 @@ def schedule_view(request):
         .distinct()
         .order_by('name')
     )
-    # customers waiting for a date (the "To be scheduled" list), shown under the calendar: cleaning items on the Cleaning
-    # page, everything else on the Services page
     waiting = ScheduleRequest.objects.filter(done=False).select_related('customer', 'site', 'service_type', 'requested_by')
-    cleaning_items = Q(service_type__isnull=True) | Q(service_type__name__iexact='cleaning')
-    waiting = waiting.exclude(cleaning_items) if kind == 'services' else waiting.filter(cleaning_items)
-    return render(request, 'schedule.html', {'services': services, 'kind': kind, 'waiting': waiting})   
+    ctx = {'services': services, 'kind': 'all', 'preset': 'cleaning' if request.GET.get('type') == 'cleaning' else '', 'waiting': waiting}
+    ctx.update(extra)
+    return render(request, 'schedule.html', ctx)
+
+
+def schedule_view(request):
+    return _one_calendar(request)
 
 
 def view_schedule_view(request):
     """The same calendar as the scheduler's, but only to LOOK at: nobody here can add, edit, drag, delete or change a status."""
-    kind = 'services' if request.GET.get('type') == 'services' else 'cleaning'
-    services = (
-        ServiceType.objects
-        .exclude(name__iexact='cleaning')
-        .filter(schedules__isnull=False)
-        .distinct()
-        .order_by('name')
-    )
-    # the list of customers waiting for a date goes under the calendar: cleaning items on the Cleaning page, the rest on the Services page
-    waiting = ScheduleRequest.objects.filter(done=False).select_related('customer', 'site', 'service_type', 'requested_by')
-    cleaning_items = Q(service_type__isnull=True) | Q(service_type__name__iexact='cleaning')
-    waiting = waiting.exclude(cleaning_items) if kind == 'services' else waiting.filter(cleaning_items)
-    return render(request, 'schedule.html', {'services': services, 'kind': kind, 'read_only': True, 'page': 'view_schedule', 'waiting': waiting})
+    return _one_calendar(request, read_only=True, page='view_schedule')
 
 
 def view_schedule_events_api(request):
@@ -1923,8 +1911,10 @@ self.addEventListener("fetch", event => {
 def home_view(request):
 
     # Owner / scheduler -> dashboard, the people who go to site -> their jobs, everybody else -> the Service Desk
-    if request.user.is_staff:
-        return redirect('dashboard')
+    # the owner and the scheduler (Fidha) open on the calendar; the owner's numbers are one button away (Dashboard)
+    scheduler = _scheduler()
+    if request.user.is_staff or (scheduler is not None and scheduler.pk == request.user.pk):
+        return redirect('schedule')
 
     if is_field_team(request.user):
         return redirect('my_schedule')

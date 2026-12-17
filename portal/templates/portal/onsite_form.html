@@ -7,10 +7,10 @@
 .gl{font-size:12px;color:var(--mut);margin-top:8px}.pv{display:flex;gap:10px;align-items:center;margin:4px 0}.pv img{width:70px;height:56px;object-fit:cover;border-radius:8px}
 </style>{% endblock %}
 {% block body %}<div class="app">
-<div class="top"><div><h1>{% if u %}Change this line{% else %}Update today{% endif %}</h1><small>On site today</small></div><a class="pill" href="{% url 'onsite' %}">&lsaquo; Back</a></div>
+<div class="top"><div><h1>{% if u %}Change this line{% else %}Update today{% endif %}</h1><small>{% if job %}Service job &middot; shows on On site today{% else %}On site today{% endif %}</small></div><a class="pill" href="{% if job %}{% url 'my_schedule' %}{% else %}{% url 'onsite' %}{% endif %}">&lsaquo; Back</a></div>
 <div class="card" style="max-width:560px;margin:auto">
 {% if error %}<div class="note bad">{{ error }}</div>{% endif %}
-<form method="post" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Saving...';">{% csrf_token %}
+<form method="post" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Saving...';">{% csrf_token %}{% if job %}<input type="hidden" name="job" value="{{ job.pk }}">{% endif %}
 <label>Who is there</label>
 {% for group, names in people %}<div class="gl">{{ group }}</div><div class="ch">{% for n in names %}<label><input type="checkbox" name="who" value="{{ n }}"{% if n|lower in chosen %} checked{% endif %}><span>{{ n }}</span></label>{% endfor %}</div>{% endfor %}
 <input name="other" value="{{ other }}" placeholder="Other names, separated by commas" maxlength="150">
