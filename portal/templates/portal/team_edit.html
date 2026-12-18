@@ -1,0 +1,18 @@
+{% extends "portal/base.html" %}
+{% block title %}{% if p %}Edit {{ p.name }}{% else %}Add a person{% endif %} · Team{% endblock %}
+{% block head %}<style>.tf{max-width:560px;margin:auto}.tf .av{width:84px;height:84px;border-radius:50%;object-fit:cover;display:block;margin:0 0 8px}.tf .row{display:flex;gap:10px}.tf .row>div{flex:1}
+.msg{padding:10px 12px;border-radius:10px;margin:0 0 10px;font-size:14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--blue)}</style>{% endblock %}
+{% block body %}<div class="app">
+<div class="top"><div><h1>{% if p %}Edit person{% else %}Add a person{% endif %}</h1><small>Team list</small></div><a class="pill" href="{% url 'team' %}">&lsaquo; Team</a></div>
+<div class="tf">
+{% for m in messages %}<div class="msg">{{ m }}</div>{% endfor %}
+<form class="card" method="post" enctype="multipart/form-data">{% csrf_token %}
+{% if p and p.has_photo %}<img class="av" src="{% url 'team_photo' p.pk %}" alt="">{% endif %}
+<label>Photo (JPG or PNG, a face close-up works best)</label><input type="file" name="photo" accept="image/*">
+{% if p and p.has_photo %}<label style="display:flex;gap:8px;align-items:center;margin:-6px 0 12px"><input type="checkbox" name="remove_photo" value="1" style="width:auto;margin:0"> Remove the current photo</label>{% endif %}
+<label>Name</label><input type="text" name="name" value="{% if v %}{{ v.name }}{% else %}{{ p.name }}{% endif %}" required>
+<label>Designation (job title)</label><input type="text" name="designation" value="{% if v %}{{ v.designation }}{% else %}{{ p.designation }}{% endif %}" placeholder="e.g. Sales Manager">
+<div class="row"><div><label>Phone</label><input type="text" name="phone" value="{% if v %}{{ v.phone }}{% else %}{{ p.phone }}{% endif %}" required></div>
+<div><label>Second number (optional)</label><input type="text" name="phone2" value="{% if v %}{{ v.phone2 }}{% else %}{{ p.phone2 }}{% endif %}"></div></div>
+<label>Order in the list (smaller comes first)</label><input type="number" name="sort" value="{% if v %}{{ v.sort }}{% elif p %}{{ p.sort }}{% else %}0{% endif %}">
+<button class="btn" type="submit">Save</button></form></div></div>{% endblock %}

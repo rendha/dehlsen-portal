@@ -188,6 +188,17 @@ def paper_pct(w):
     return _weighted(w, PAPER_ITEMS, lambda k: paper_done(w, k))
 
 
+OVERALL_WEIGHTS = (("mat", "Material delivered", 50), ("work", "Site work", 35), ("paper", "Documentation", 15))   # material counts most, then site work, then documentation
+
+
+def overall_pct(mat, work, paper):
+    """The whole project in one number: material 50%, site work 35%, documentation (KSEB paperwork) 15%."""
+    parts = {"mat": mat, "work": work, "paper": paper}
+    pct = int(round(sum(parts[k]["pct"] * wt for k, _l, wt in OVERALL_WEIGHTS) / 100.0))
+    text = " \u00b7 ".join("%s %d%%" % (l, parts[k]["pct"]) for k, l, _wt in OVERALL_WEIGHTS)
+    return {"pct": min(pct, 100), "text": text, "weights": " \u00b7 ".join("%s %d%%" % (l, wt) for _k, l, wt in OVERALL_WEIGHTS)}
+
+
 def handover_pct(w):
     from .project_dashboard import DOC_NAMES
     n = sum(1 for d in DOC_NAMES if str((w.docs_given or {}).get(d, "")).strip().lower().startswith("y"))
@@ -393,6 +404,7 @@ def _rows_for(request):
                      "now_key": stage_now(w)[0], "now": stage_now(w)[1], "next": stage_now(w)[2], "owner": _owner(w), "name": w.collection.customer if (w.collection_id and w.collection.customer) else w.name, "qv": qv, "bank": bank_wait, "bank_late": bank_late, "clocks": kseb_clocks(w, today), "warranty": warranty_end(w),
                      "kseb_done": kseb_steps(w)[1], "kseb_next": kseb_steps(w)[2],
                      "mat": material_pct(w, cust), "work": work_pct(w), "paper": paper_pct(w), "hand": handover_pct(w)})
+        rows[-1]["overall"] = overall_pct(rows[-1]["mat"], rows[-1]["work"], rows[-1]["paper"])
     rows.sort(key=lambda r: (r["w"].booking_date or r["w"].commission_date or datetime.date.min, r["w"].project_id or ""), reverse=True)      # the latest won project first; no date last
     try:                                                   # the latest logged update of each project, for the one-line "Latest:" under its name
         latest = {}

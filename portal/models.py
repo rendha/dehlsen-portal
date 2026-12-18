@@ -1003,6 +1003,9 @@ class TeamContact(models.Model):
     name = models.CharField(max_length=100)
     phone = models.CharField(max_length=30)
     phone2 = models.CharField("second number", max_length=30, blank=True)
+    designation = models.CharField(max_length=100, blank=True, help_text="Job title, e.g. Sales Manager")
+    photo = models.BinaryField(null=True, blank=True)
+    has_photo = models.BooleanField(default=False)
     active = models.BooleanField(default=True)
     sort = models.PositiveIntegerField(default=0, help_text="Smaller numbers come first.")
 

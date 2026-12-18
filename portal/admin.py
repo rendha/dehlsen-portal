@@ -126,6 +126,7 @@ class MeetingAdmin(admin.ModelAdmin):
 @admin.register(TeamContact)
 class TeamContactAdmin(admin.ModelAdmin):
     """The Team tile's phone book: add a person, change a number, or untick Active to hide someone who has left."""
-    list_display = ("name", "phone", "phone2", "active", "sort")
-    list_editable = ("phone", "phone2", "active", "sort")
+    list_display = ("name", "designation", "phone", "phone2", "active", "sort")
+    list_editable = ("designation", "phone", "phone2", "active", "sort")
+    exclude = ("photo",)
     search_fields = ("name", "phone", "phone2")
