@@ -460,6 +460,13 @@ class ProjectWork(models.Model):
     meter_mat = models.BooleanField("net meter delivered", default=False)
     panel_mount = models.BooleanField("panel mounting", default=False)
     earthing = models.BooleanField("earthing work", default=False)
+    bos_fit = models.BooleanField("BOS fitting", default=False)
+    inverter_fit = models.BooleanField("inverter fitting", default=False)
+    has_subsidy = models.BooleanField("project has subsidy", default=False)
+    subsidy_reg = models.BooleanField("MNRE registration", default=False)
+    subsidy_docs = models.BooleanField("all subsidy documents uploaded", default=False)
+    subsidy_redeem = models.BooleanField("redeem subsidy", default=False)
+    subsidy_paid = models.BooleanField("subsidy disbursed", default=False)
 
     wifi = models.BooleanField("Wi-Fi connected", null=True, blank=True)
     work_status = models.CharField(max_length=300, blank=True, help_text="What is holding it / where it is, e.g. waiting for documentation")

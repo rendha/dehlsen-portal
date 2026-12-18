@@ -151,12 +151,14 @@ MATERIAL_ITEMS = [("structure_mat", "Structure material", 20), ("panel_done", "P
 WORK_ITEMS = [("site_estimation", "Site estimation", 5), ("design", "Design", 5), ("structure", "Structure work", 15), ("panel_mount", "Panel mounting", 25), ("electrical", "Electrical work", 20),
               ("earthing", "Earthing work", 10), ("meter_fix", "Net meter fixing", 10), ("testing", "Testing / programming / inspection", 10)]
 PAPER_ITEMS = [("kp_feas", "KSEB feasibility", 30), ("kp_docs", "Document submission", 40), ("kp_meter", "Net meter submission", 20), ("kp_comm", "Commissioning", 10)]
-NEW_KEYS = ("structure_mat", "meter_mat", "panel_mount", "earthing")
-PAPER_KEYS = tuple(k for k, _l, _w in PAPER_ITEMS)
-WORK_GATE = WORK_GATE + NEW_KEYS
+NEW_KEYS = ("structure_mat", "meter_mat", "panel_mount", "earthing", "bos_fit", "inverter_fit", "subsidy_reg", "subsidy_docs", "subsidy_redeem", "subsidy_paid")
+PAPER_KEYS = tuple(k for k, _l, _w in PAPER_ITEMS) + ("kp_reg",)
+WORK_GATE = WORK_GATE + ("structure_mat", "meter_mat", "panel_mount", "earthing", "bos_fit", "inverter_fit")      # the subsidy ticks are paperwork: never held back by the bank
 
 
 def paper_done(w, key):
+    if key == "kp_reg":
+        return bool(kseb_date(w, "reg_paid")) or bool(w.registration_paid)
     if key == "kp_feas":
         return bool(w.feasibility_date) or w.feasibility == "ok"
     if key == "kp_docs":
@@ -188,17 +190,39 @@ def paper_pct(w):
     return _weighted(w, PAPER_ITEMS, lambda k: paper_done(w, k))
 
 
-OVERALL_WEIGHTS = (("mat", "Material delivered", 50), ("work", "Site work", 35), ("paper", "Documentation", 15))   # material counts most, then site work, then documentation
+# The four bars of a project (My view), each filled by its own ticks.  Material 50, Work 35, Documentation 15 of the whole;
+# when the project has subsidy: Material 45, Work 30, Documentation 15, Subsidy 10.
+GROUP_MAT = [("panel_done", "Panel", 20), ("inverter_done", "Inverter", 20), ("bos", "BOS", 20), ("earthing", "Earthing", 20), ("meter_mat", "Net meter", 20)]
+GROUP_WORK = [("structure", "Structure", 20), ("panel_mount", "Panel mounting", 20), ("bos_fit", "BOS fitting", 20), ("inverter_fit", "Inverter fitting", 20), ("meter_fix", "Net meter fixing", 20)]
+GROUP_DOCS = [("kp_feas", "Feasibility", 33), ("kp_reg", "Registration fee", 33), ("kp_comm", "Commissioning", 34)]
+GROUP_SUB = [("subsidy_reg", "MNRE registration", 25), ("subsidy_docs", "All documents uploaded", 25), ("subsidy_redeem", "Redeem subsidy", 25), ("subsidy_paid", "Subsidy disbursed", 25)]
+GROUP_WEIGHTS = {False: {"mat": 50, "work": 35, "docs": 15}, True: {"mat": 45, "work": 30, "docs": 15, "sub": 10}}
 
 
-def overall_pct(mat, work, paper):
-    """The whole project in one number: material 50%, site work 35%, documentation (KSEB paperwork) 15%."""
-    parts = {"mat": mat, "work": work, "paper": paper}
-    pct = int(round(sum(parts[k]["pct"] * wt for k, _l, wt in OVERALL_WEIGHTS) / 100.0))
-    text = " \u00b7 ".join("%s %d%%" % (l, parts[k]["pct"]) for k, l, _wt in OVERALL_WEIGHTS)
-    kinds = {"mat": "m", "work": "w", "paper": "p"}
-    items = [{"label": l, "pct": parts[k]["pct"], "weight": wt, "kind": kinds[k], "text": parts[k].get("text", "")} for k, l, wt in OVERALL_WEIGHTS]
-    return {"pct": min(pct, 100), "items": items, "text": text, "weights": " \u00b7 ".join("%s %d%%" % (l, wt) for _k, l, wt in OVERALL_WEIGHTS)}
+def has_subsidy(w):
+    return bool(w.has_subsidy) or any(getattr(w, k) for k, _l, _wt in GROUP_SUB)
+
+
+def progress_groups(w):
+    """Material dispatched, Work, Documentation and (when the project has subsidy) Subsidy: each with its percentage and ticks."""
+    spec = [("mat", "Material dispatched", "m", GROUP_MAT), ("work", "Work", "w", GROUP_WORK), ("docs", "Documentation", "p", GROUP_DOCS)]
+    sub = has_subsidy(w)
+    if sub:
+        spec.append(("sub", "Subsidy", "s", GROUP_SUB))
+    weights = GROUP_WEIGHTS[sub]
+    out = []
+    for key, label, kind, items in spec:
+        g = _weighted(w, items, lambda k: paper_done(w, k) if k.startswith("kp_") else bool(getattr(w, k)))
+        g.update({"key": key, "label": label, "kind": kind, "weight": weights[key]})
+        out.append(g)
+    return out
+
+
+def overall_pct(groups):
+    """The whole project in one number from its groups (material counts most, then work, then documentation, then subsidy)."""
+    pct = int(round(sum(g["pct"] * g["weight"] for g in groups) / 100.0))
+    return {"pct": min(pct, 100), "items": groups, "text": " \u00b7 ".join("%s %d%%" % (g["label"], g["pct"]) for g in groups),
+            "weights": " \u00b7 ".join("%s %d%%" % (g["label"], g["weight"]) for g in groups)}
 
 
 def handover_pct(w):
@@ -406,7 +430,8 @@ def _rows_for(request):
                      "now_key": stage_now(w)[0], "now": stage_now(w)[1], "next": stage_now(w)[2], "owner": _owner(w), "name": w.collection.customer if (w.collection_id and w.collection.customer) else w.name, "qv": qv, "bank": bank_wait, "bank_late": bank_late, "clocks": kseb_clocks(w, today), "warranty": warranty_end(w),
                      "kseb_done": kseb_steps(w)[1], "kseb_next": kseb_steps(w)[2],
                      "mat": material_pct(w, cust), "work": work_pct(w), "paper": paper_pct(w), "hand": handover_pct(w)})
-        rows[-1]["overall"] = overall_pct(rows[-1]["mat"], rows[-1]["work"], rows[-1]["paper"])
+        rows[-1]["groups"] = progress_groups(w)
+        rows[-1]["overall"] = overall_pct(rows[-1]["groups"])
     rows.sort(key=lambda r: (r["w"].booking_date or r["w"].commission_date or datetime.date.min, r["w"].project_id or ""), reverse=True)      # the latest won project first; no date last
     try:                                                   # the latest logged update of each project, for the one-line "Latest:" under its name
         latest = {}
@@ -603,11 +628,21 @@ def progress_update(request, pk):
         return redirect(back)
     stage = P.get("stage")
     log = ""
-    if stage in PAPER_KEYS:
+    if P.get("action") == "subsidy":                    # the project does / does not have subsidy: shows or hides the Subsidy bar
+        w.has_subsidy = not has_subsidy(w) if not any(getattr(w, k) for k, _l, _wt in GROUP_SUB) else True
+        log = "Subsidy bar " + ("added" if w.has_subsidy else "removed")
+    elif stage in PAPER_KEYS:
         today, on = timezone.localdate(), paper_done(w, stage)
-        log = "%s %s" % ({"kp_feas": "KSEB feasibility", "kp_docs": "KSEB documents", "kp_meter": "Net meter application"}.get(stage, "Commissioning"), "removed" if on else "done")
+        log = "%s %s" % ({"kp_feas": "KSEB feasibility", "kp_docs": "KSEB documents", "kp_meter": "Net meter application", "kp_reg": "KSEB registration fee"}.get(stage, "Commissioning"), "removed" if on else "done")
         kseb = dict(w.kseb or {})
-        if stage == "kp_feas":
+        if stage == "kp_reg":
+            if on:
+                kseb.pop("reg_paid", None)
+                w.registration_paid = False
+            else:
+                kseb["reg_paid"] = today.isoformat()
+                w.registration_paid = True
+        elif stage == "kp_feas":
             w.feasibility_date, w.feasibility = (None, "") if on else (today, "ok")
         elif stage == "kp_docs":
             kseb.pop("docs", None) if on else kseb.__setitem__("docs", today.isoformat())
