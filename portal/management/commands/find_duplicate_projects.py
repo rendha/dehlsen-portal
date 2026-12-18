@@ -2,6 +2,8 @@
 a customer added to Accounts from a sheet that got a second project instead of joining the old one.
    py manage.py find_duplicate_projects                        -> only lists them, changes nothing
    py manage.py find_duplicate_projects --apply --ids 41,57    -> removes exactly those live projects (ids from the list)
+   py manage.py find_duplicate_projects --search vasil         -> shows every project whose name has "vasil", to see the pair by eye
+   py manage.py find_duplicate_projects --apply --ids 41 --into 12   -> removes live project 41 and keeps project 12 (when the two do not match by phone/name)
 When a live project is removed, its Accounts record (if any) is moved onto the finished project that has none, so the payment record is kept.
 Photos, journey notes and ticks of the removed project go with it, so the list shows how many there are: only remove what you have checked."""
 from django.core.management.base import BaseCommand, CommandError
@@ -45,8 +47,22 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--apply", action="store_true")
         parser.add_argument("--ids", default="", help="comma separated ids of the live projects to remove")
+        parser.add_argument("--search", default="", help="list every project whose name contains this text")
+        parser.add_argument("--into", type=int, default=0, help="with one --ids: the project to keep (its id), when the pair is not found automatically")
+
+    def _line(self, w):
+        rel = _related(w)
+        return "[%d] %s | %s | project %s | account %s | phone %s | booked %s | commissioned %s | created %s | %d ticks | related: %s" % (
+            w.pk, "FINISHED" if w.commissioned else "LIVE    ", w.name, w.project_id or "-", w.collection.project_id if w.collection_id else "none", w.phone or "-",
+            w.booking_date or "-", w.commission_date or "-", w.created_at.date() if w.created_at else "-", _ticks(w), ", ".join("%s %d" % kv for kv in rel.items()) or "nothing")
 
     def handle(self, *a, **o):
+        if o["search"]:
+            hits = ProjectWork.objects.select_related("collection").filter(name__icontains=o["search"]).order_by("name", "pk")
+            self.stdout.write("%d project(s) with %r in the name:" % (hits.count(), o["search"]))
+            for w in hits:
+                self.stdout.write("   " + self._line(w))
+            return
         works = list(ProjectWork.objects.select_related("collection"))
         finished = [w for w in works if w.commissioned]
         live = [w for w in works if not w.commissioned]
@@ -70,6 +86,17 @@ class Command(BaseCommand):
         if not ids:
             raise CommandError("Give --ids with the numbers shown in [ ] above.")
         by_id = {w.pk: (w, x, why) for w, x, why in found}
+        if o["into"]:
+            if len(ids) != 1:
+                raise CommandError("--into works with exactly one id in --ids.")
+            wid = next(iter(ids))
+            w = ProjectWork.objects.select_related("collection").filter(pk=wid).first()
+            x = ProjectWork.objects.select_related("collection").filter(pk=o["into"]).first()
+            if w is None or x is None or w.pk == x.pk:
+                raise CommandError("Check the two ids: the project to remove (--ids) and the one to keep (--into) must both exist and differ.")
+            by_id = {wid: (w, x, "chosen by you")}
+            self.stdout.write("REMOVE " + self._line(w))
+            self.stdout.write("KEEP   " + self._line(x))
         bad = ids - set(by_id)
         if bad:
             raise CommandError("These ids are not live duplicates of a finished project: %s" % sorted(bad))
