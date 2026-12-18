@@ -196,7 +196,9 @@ def overall_pct(mat, work, paper):
     parts = {"mat": mat, "work": work, "paper": paper}
     pct = int(round(sum(parts[k]["pct"] * wt for k, _l, wt in OVERALL_WEIGHTS) / 100.0))
     text = " \u00b7 ".join("%s %d%%" % (l, parts[k]["pct"]) for k, l, _wt in OVERALL_WEIGHTS)
-    return {"pct": min(pct, 100), "text": text, "weights": " \u00b7 ".join("%s %d%%" % (l, wt) for _k, l, wt in OVERALL_WEIGHTS)}
+    kinds = {"mat": "m", "work": "w", "paper": "p"}
+    items = [{"label": l, "pct": parts[k]["pct"], "weight": wt, "kind": kinds[k], "text": parts[k].get("text", "")} for k, l, wt in OVERALL_WEIGHTS]
+    return {"pct": min(pct, 100), "items": items, "text": text, "weights": " \u00b7 ".join("%s %d%%" % (l, wt) for _k, l, wt in OVERALL_WEIGHTS)}
 
 
 def handover_pct(w):
