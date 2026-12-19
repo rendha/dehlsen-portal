@@ -1,6 +1,7 @@
 """Project progress: where every customer's installation stands (stage ticks), what payment that makes due, and who may update it.
 Fidha and Riswan tick the stages; directors see everything; a sales person sees the projects of his own customers."""
 import datetime
+import json
 import re
 from decimal import Decimal
 from difflib import SequenceMatcher
@@ -202,6 +203,10 @@ GROUP_WORK = [("structure", "Structure"), ("panel_mount", "Panel mounting"), ("i
 GROUP_DOCS = [("kp_feas", "Feasibility"), ("kp_energy", "Energy meter"), ("kp_reg", "Registration fee"), ("kp_meter", "Net meter submission"), ("kp_comm", "Commissioning")]
 PANEL_COUNT = {"panel_done": ("sent", "panel_sent"), "panel_mount": ("mounted", "panel_mounted")}      # the two blocks that can be part done: 4 of 8 panels = 50%
 BATTERY_KEYS = ("battery_mat", "battery_fit")
+PAIRS = [("structure_mat", "structure"), ("panel_done", "panel_mount"), ("inverter_done", "inverter_fit"), ("battery_mat", "battery_fit"),
+         ("ac_cable_mat", "ac_cable_fit"), ("bos", "bos_fit"), ("earthing_mat", "earthing")]       # material dispatched / the work done with it: work can never be ahead of material
+MAT_OF = {w_: m_ for m_, w_ in PAIRS}
+WORK_OF = dict(PAIRS)
 GROUP_SUB = [("subsidy_reg", "MNRE registration", 25), ("subsidy_docs", "All documents uploaded", 25), ("subsidy_redeem", "Redeem subsidy", 25), ("subsidy_paid", "Subsidy disbursed", 25)]
 GROUP_WEIGHTS = {False: {"mat": 50, "work": 35, "docs": 15}, True: {"mat": 45, "work": 30, "docs": 15, "sub": 10}}
 
@@ -251,7 +256,7 @@ def _block(w, key, label, count=False):
             part = "%d of %d" % (total if on else min(n, total), total)
     return {"key": key, "label": label, "on": on, "frac": pct / 100.0, "pct": pct, "part": part, "count": kind, "total": total,
             "n": int(getattr(w, PANEL_COUNT[key][1]) or 0) if key in PANEL_COUNT else 0,
-            "can_pct": key in PCT_KEYS}
+            "can_pct": key in PCT_KEYS, "pair": key if key in WORK_OF else MAT_OF.get(key, ""), "side": "mat" if key in WORK_OF else "work"}
 
 
 def progress_groups(w):
@@ -274,6 +279,15 @@ def progress_groups(w):
         text = ("%d of %d done" % (sum(1 for r in rows if r["on"]), len(rows))) + ((" \u00b7 left: " + ", ".join(left[:2]) + ("..." if len(left) > 2 else "")) if left else "")
         out.append({"key": key, "label": label, "kind": kind, "weight": weights[key], "items": rows, "pct": min(pct, 100), "text": text})
     return out
+
+
+def pair_data(groups):
+    """The material / work pairs of a project for the update box: [{"label", "mat": {...}, "work": {...}}]."""
+    idx = {it["key"]: it for g in groups for it in g["items"]}
+    def one(it):
+        n = it["total"] if (it["on"] and it["total"]) else it["n"]
+        return {"key": it["key"], "label": it["label"], "pct": it["pct"], "count": it["count"], "total": it["total"], "n": n}
+    return [{"label": idx[m]["label"], "pair": m, "mat": one(idx[m]), "work": one(idx[wk])} for m, wk in PAIRS if m in idx and wk in idx]
 
 
 def overall_pct(groups):
@@ -498,6 +512,7 @@ def _rows_for(request):
                      "kseb_done": kseb_steps(w)[1], "kseb_next": kseb_steps(w)[2],
                      "mat": material_pct(w, cust), "work": work_pct(w), "paper": paper_pct(w), "hand": handover_pct(w)})
         rows[-1]["groups"] = progress_groups(w)
+        rows[-1]["pairs_json"] = json.dumps(pair_data(rows[-1]["groups"]))
         rows[-1]["hybrid"], rows[-1]["hybrid_auto"] = is_hybrid(w), ("hybrid" in (w.system or "").lower() or bool(getattr(w, "_q_hybrid", False)))
         rows[-1]["overall"] = overall_pct(rows[-1]["groups"])
     rows.sort(key=lambda r: (r["w"].booking_date or r["w"].commission_date or datetime.date.min, r["w"].project_id or ""), reverse=True)      # the latest won project first; no date last
@@ -726,6 +741,46 @@ def progress_update(request, pk):
     elif P.get("action") == "hybrid":                   # shows / hides the Battery blocks
         w.is_hybrid = not w.is_hybrid
         log = "Hybrid system: Battery blocks " + ("added" if w.is_hybrid else "removed")
+    elif P.get("action") == "pair" and P.get("pair") in WORK_OF:
+        mk = P.get("pair")
+        wk = WORK_OF[mk]
+        if mk == "panel_done":
+            try:
+                if not panel_total(w) and (P.get("total") or "").strip():
+                    w.panel_total = max(0, int(P.get("total").strip()))
+            except ValueError:
+                pass
+        total = panel_total(w)
+
+        def _pv(name):
+            try:
+                return max(0, min(100, int(round(float((P.get(name) or "0").strip())))))
+            except ValueError:
+                return 0
+        mat_p, work_p = _pv("mat_pct"), _pv("work_pct")
+        if mk == "panel_done" and total:                    # "4 of 8 panels" typed instead of a percentage
+            for nm, pn in (("mat_n", "mat_p"), ("work_n", "work_p")):
+                raw = (P.get(nm) or "").strip()
+                if raw.isdigit():
+                    v = int(round(min(int(raw), total) * 100.0 / total))
+                    if pn == "mat_p":
+                        mat_p = v
+                    else:
+                        work_p = v
+        mat_p = max(mat_p, work_p)                          # work can never be ahead of the material
+        for k, v in ((mk, mat_p), (wk, work_p)):
+            if v > 0 and not getattr(w, k):
+                why = gate_message(w, k)
+                if why:
+                    messages.warning(request, why)
+                    return redirect(back + "#p%d" % w.pk)
+        was = [(w.item_pct or {}).get(k, 100 if getattr(w, k) else 0) for k in (mk, wk)]
+        _set_pct(w, mk, mat_p)
+        _set_pct(w, wk, work_p)
+        nm = dict(GROUP_MAT).get(mk, mk)
+        log = "%s: dispatched %d%%, work %d%% (was %d%%, %d%%)" % (nm, mat_p, work_p, was[0], was[1])
+        if w.testing and w.meter_fix and not w.commission_date:
+            w.commission_date = timezone.localdate()
     elif P.get("action") in ("pct", "panels") and stage in PCT_KEYS:
         total = panel_total(w)
         if P.get("action") == "panels":                 # "4 of 8 panels": the percentage follows from the count

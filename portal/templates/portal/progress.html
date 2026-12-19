@@ -99,4 +99,5 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
  if(e.target.id==="pcmOpen"){close();var n=document.querySelector('.nm[data-c="'+cur+'"]');if(n)n.click()}});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")close()});})();
 </script>
+{% if editor %}{% include "portal/_pair_js.html" %}{% endif %}
 {% endblock %}

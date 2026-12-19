@@ -1,0 +1,9 @@
+<div class="pbx" hidden data-pairs="{{ r.pairs_json }}"><b class="bxt"></b>
+<form method="post" action="{% url 'progress_update' r.w.pk %}">{% csrf_token %}<input type="hidden" name="action" value="pair"><input type="hidden" name="pair" value=""><input type="hidden" name="next" value="{{ request.get_full_path }}">
+<div class="sec" data-side="mat"><div class="st">Material dispatched</div><div class="q"><button type="button" data-v="0">0%</button><button type="button" data-v="25">25%</button><button type="button" data-v="50">50%</button><button type="button" data-v="75">75%</button><button type="button" data-v="100">100%</button></div>
+<div class="r"><span>Any number</span><input type="number" name="mat_pct" min="0" max="100">%</div><div class="r cnt" hidden><span class="cl"></span><input type="number" name="mat_n" min="0"> of <span class="ct"></span></div></div>
+<div class="sec" data-side="work"><div class="st">Work done</div><div class="q"><button type="button" data-v="0">0%</button><button type="button" data-v="25">25%</button><button type="button" data-v="50">50%</button><button type="button" data-v="75">75%</button><button type="button" data-v="100">100%</button></div>
+<div class="r"><span>Any number</span><input type="number" name="work_pct" min="0" max="100">%</div><div class="r cnt" hidden><span class="cl"></span><input type="number" name="work_n" min="0"> of <span class="ct"></span></div></div>
+<div class="r tot" hidden><span>Panels in total</span><input type="number" name="total" min="1" placeholder="how many"></div>
+<div class="hint">Work can never be ahead of the material: work at 100% makes the material 100% too.</div>
+<div class="r"><button class="go" type="submit">Save</button></div></form></div>
