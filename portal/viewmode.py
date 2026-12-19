@@ -97,6 +97,15 @@ def is_my_project(w, user, my_qids=()):
     qid = w.quotation_id or (w.collection.quotation_id if getattr(w, "collection_id", None) else None)
     if any(n in text for n in names) or bool(qid and qid in my_qids):
         return True
+    try:                                                    # a close spelling counts too (Huda / Hudha), the same rule the payment sheet uses
+        from . import payments, sales
+        keys = getattr(user, "_sales_keys", None)
+        if keys is None:
+            keys = user._sales_keys = sales.keys_of(user)
+        if any(f and payments.is_mine(keys, f) for f in fields):
+            return True
+    except Exception:
+        pass
     from .project_sync import _compact, _last10
     return bool((_last10(w.phone) and "p:" + _last10(w.phone) in my_qids) or (_compact(w.name) and "n:" + _compact(w.name) in my_qids))
 
