@@ -151,9 +151,9 @@ MATERIAL_ITEMS = [("structure_mat", "Structure material", 20), ("panel_done", "P
 WORK_ITEMS = [("site_estimation", "Site estimation", 5), ("design", "Design", 5), ("structure", "Structure work", 15), ("panel_mount", "Panel mounting", 25), ("electrical", "Electrical work", 20),
               ("earthing", "Earthing work", 10), ("meter_fix", "Net meter fixing", 10), ("testing", "Testing / programming / inspection", 10)]
 PAPER_ITEMS = [("kp_feas", "KSEB feasibility", 30), ("kp_docs", "Document submission", 40), ("kp_meter", "Net meter submission", 20), ("kp_comm", "Commissioning", 10)]
-NEW_KEYS = ("structure_mat", "meter_mat", "panel_mount", "earthing", "bos_fit", "inverter_fit", "subsidy_reg", "subsidy_docs", "subsidy_redeem", "subsidy_paid")
+NEW_KEYS = ("structure_mat", "meter_mat", "panel_mount", "earthing", "earthing_mat", "bos_fit", "inverter_fit", "subsidy_reg", "subsidy_docs", "subsidy_redeem", "subsidy_paid")
 PAPER_KEYS = tuple(k for k, _l, _w in PAPER_ITEMS) + ("kp_reg",)
-WORK_GATE = WORK_GATE + ("structure_mat", "meter_mat", "panel_mount", "earthing", "bos_fit", "inverter_fit")      # the subsidy ticks are paperwork: never held back by the bank
+WORK_GATE = WORK_GATE + ("structure_mat", "meter_mat", "panel_mount", "earthing", "earthing_mat", "bos_fit", "inverter_fit")      # the subsidy ticks are paperwork: never held back by the bank
 
 
 def paper_done(w, key):
@@ -192,7 +192,7 @@ def paper_pct(w):
 
 # The four bars of a project (My view), each filled by its own ticks.  Material 50, Work 35, Documentation 15 of the whole;
 # when the project has subsidy: Material 45, Work 30, Documentation 15, Subsidy 10.
-GROUP_MAT = [("structure_mat", "Structure", 17), ("panel_done", "Panel", 17), ("inverter_done", "Inverter", 17), ("bos", "BOS", 17), ("earthing", "Earthing", 16), ("meter_mat", "Net meter", 16)]
+GROUP_MAT = [("structure_mat", "Structure", 17), ("panel_done", "Panel", 17), ("inverter_done", "Inverter", 17), ("bos", "BOS", 17), ("earthing_mat", "Earthing", 16), ("meter_mat", "Net meter", 16)]
 GROUP_WORK = [("structure", "Structure", 20), ("panel_mount", "Panel mounting", 20), ("bos_fit", "BOS fitting", 20), ("inverter_fit", "Inverter fitting", 20), ("meter_fix", "Net meter fixing", 20)]
 GROUP_DOCS = [("kp_feas", "Feasibility", 33), ("kp_reg", "Registration fee", 33), ("kp_comm", "Commissioning", 34)]
 GROUP_SUB = [("subsidy_reg", "MNRE registration", 25), ("subsidy_docs", "All documents uploaded", 25), ("subsidy_redeem", "Redeem subsidy", 25), ("subsidy_paid", "Subsidy disbursed", 25)]

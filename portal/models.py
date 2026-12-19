@@ -460,6 +460,7 @@ class ProjectWork(models.Model):
     meter_mat = models.BooleanField("net meter delivered", default=False)
     panel_mount = models.BooleanField("panel mounting", default=False)
     earthing = models.BooleanField("earthing work", default=False)
+    earthing_mat = models.BooleanField("earthing material dispatched", default=False)
     bos_fit = models.BooleanField("BOS fitting", default=False)
     inverter_fit = models.BooleanField("inverter fitting", default=False)
     has_subsidy = models.BooleanField("project has subsidy", default=False)
