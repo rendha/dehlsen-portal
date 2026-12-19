@@ -151,14 +151,16 @@ MATERIAL_ITEMS = [("structure_mat", "Structure material", 20), ("panel_done", "P
 WORK_ITEMS = [("site_estimation", "Site estimation", 5), ("design", "Design", 5), ("structure", "Structure work", 15), ("panel_mount", "Panel mounting", 25), ("electrical", "Electrical work", 20),
               ("earthing", "Earthing work", 10), ("meter_fix", "Net meter fixing", 10), ("testing", "Testing / programming / inspection", 10)]
 PAPER_ITEMS = [("kp_feas", "KSEB feasibility", 30), ("kp_docs", "Document submission", 40), ("kp_meter", "Net meter submission", 20), ("kp_comm", "Commissioning", 10)]
-NEW_KEYS = ("structure_mat", "meter_mat", "panel_mount", "earthing", "earthing_mat", "bos_fit", "inverter_fit", "subsidy_reg", "subsidy_docs", "subsidy_redeem", "subsidy_paid")
-PAPER_KEYS = tuple(k for k, _l, _w in PAPER_ITEMS) + ("kp_reg",)
-WORK_GATE = WORK_GATE + ("structure_mat", "meter_mat", "panel_mount", "earthing", "earthing_mat", "bos_fit", "inverter_fit")      # the subsidy ticks are paperwork: never held back by the bank
+NEW_KEYS = ("structure_mat", "meter_mat", "panel_mount", "earthing", "earthing_mat", "bos_fit", "inverter_fit", "ac_cable_mat", "ac_cable_fit", "battery_mat", "battery_fit", "subsidy_reg", "subsidy_docs", "subsidy_redeem", "subsidy_paid")
+PAPER_KEYS = tuple(k for k, _l, _w in PAPER_ITEMS) + ("kp_reg", "kp_energy")
+WORK_GATE = WORK_GATE + ("structure_mat", "meter_mat", "panel_mount", "earthing", "earthing_mat", "bos_fit", "inverter_fit", "ac_cable_mat", "ac_cable_fit", "battery_mat", "battery_fit")      # the subsidy ticks are paperwork: never held back by the bank
 
 
 def paper_done(w, key):
     if key == "kp_reg":
         return bool(kseb_date(w, "reg_paid")) or bool(w.registration_paid)
+    if key == "kp_energy":
+        return bool(kseb_date(w, "energy_meter"))
     if key == "kp_feas":
         return bool(w.feasibility_date) or w.feasibility == "ok"
     if key == "kp_docs":
@@ -192,9 +194,12 @@ def paper_pct(w):
 
 # The four bars of a project (My view), each filled by its own ticks.  Material 50, Work 35, Documentation 15 of the whole;
 # when the project has subsidy: Material 45, Work 30, Documentation 15, Subsidy 10.
-GROUP_MAT = [("structure_mat", "Structure", 17), ("panel_done", "Panel", 17), ("inverter_done", "Inverter", 17), ("bos", "BOS", 17), ("earthing_mat", "Earthing", 16), ("meter_mat", "Net meter", 16)]
-GROUP_WORK = [("structure", "Structure", 20), ("panel_mount", "Panel mounting", 20), ("bos_fit", "BOS fitting", 20), ("inverter_fit", "Inverter fitting", 20), ("meter_fix", "Net meter fixing", 20)]
-GROUP_DOCS = [("kp_feas", "Feasibility", 33), ("kp_reg", "Registration fee", 33), ("kp_comm", "Commissioning", 34)]
+# Each block of a group counts the same (100 divided by the number of blocks).  Battery shows only on a hybrid system.
+GROUP_MAT = [("structure_mat", "Structure"), ("panel_done", "Panel"), ("inverter_done", "Inverter"), ("battery_mat", "Battery"), ("ac_cable_mat", "AC Cable"), ("bos", "BOS"), ("earthing_mat", "Earthing")]
+GROUP_WORK = [("structure", "Structure"), ("panel_mount", "Panel mounting"), ("inverter_fit", "Inverter fitting"), ("battery_fit", "Battery"), ("ac_cable_fit", "AC Cable"), ("bos_fit", "BOS fitting"), ("earthing", "Earthing")]
+GROUP_DOCS = [("kp_feas", "Feasibility"), ("kp_energy", "Energy meter"), ("kp_reg", "Registration fee"), ("kp_meter", "Net meter submission"), ("kp_comm", "Commissioning")]
+PANEL_COUNT = {"panel_done": ("sent", "panel_sent"), "panel_mount": ("mounted", "panel_mounted")}      # the two blocks that can be part done: 4 of 8 panels = 50%
+BATTERY_KEYS = ("battery_mat", "battery_fit")
 GROUP_SUB = [("subsidy_reg", "MNRE registration", 25), ("subsidy_docs", "All documents uploaded", 25), ("subsidy_redeem", "Redeem subsidy", 25), ("subsidy_paid", "Subsidy disbursed", 25)]
 GROUP_WEIGHTS = {False: {"mat": 50, "work": 35, "docs": 15}, True: {"mat": 45, "work": 30, "docs": 15, "sub": 10}}
 
@@ -203,18 +208,68 @@ def has_subsidy(w):
     return bool(w.has_subsidy) or any(getattr(w, k) for k, _l, _wt in GROUP_SUB)
 
 
+def is_hybrid(w):
+    return bool(w.is_hybrid) or "hybrid" in (w.system or "").lower()
+
+
+def panel_total(w):
+    """How many panels the project has: from its quotation (set on the row when the list is built), else the number an editor typed."""
+    if not hasattr(w, "_panel_total"):                  # not loaded with the list (a single project): ask the quotation
+        n = 0
+        try:
+            from quotations.models import Quotation
+            qid = (w.collection.quotation_id if w.collection_id else None) or w.quotation_id
+            q = Quotation.objects.filter(pk=qid).values_list("panel_quantity_manual", "panel_quantity", "panel2_quantity").first() if qid else None
+            if q:
+                n = (q[0] or q[1] or 0) + (q[2] or 0)
+        except Exception:
+            n = 0
+        w._panel_total = n
+    return int(w._panel_total or w.panel_total or 0)
+
+
+PCT_KEYS = tuple(k for k, _l in GROUP_MAT + GROUP_WORK)      # the blocks that can be part done (Material and Work)
+
+
+def _block(w, key, label, count=False):
+    on = paper_done(w, key) if key.startswith("kp_") else bool(getattr(w, key))
+    pct = 100 if on else 0
+    if key in PCT_KEYS and not on:
+        try:
+            pct = max(0, min(99, int((w.item_pct or {}).get(key, 0))))
+        except (TypeError, ValueError):
+            pct = 0
+    kind, part, total = "", "", 0
+    if key in PANEL_COUNT:
+        kind, field = PANEL_COUNT[key]
+        total = panel_total(w)
+        n = int(getattr(w, field) or 0)
+        if total and (on or n):
+            part = "%d of %d" % (total if on else min(n, total), total)
+    return {"key": key, "label": label, "on": on, "frac": pct / 100.0, "pct": pct, "part": part, "count": kind, "total": total,
+            "n": int(getattr(w, PANEL_COUNT[key][1]) or 0) if key in PANEL_COUNT else 0,
+            "can_pct": key in PCT_KEYS}
+
+
 def progress_groups(w):
-    """Material dispatched, Work, Documentation and (when the project has subsidy) Subsidy: each with its percentage and ticks."""
+    """Material dispatched, Work, Documentation and (when the project has subsidy) Subsidy: each with its percentage and ticks.
+    Every block counts the same inside its group; the panel blocks count in part (4 of 8 panels dispatched = half a block)."""
     spec = [("mat", "Material dispatched", "m", GROUP_MAT), ("work", "Work", "w", GROUP_WORK), ("docs", "Documentation", "p", GROUP_DOCS)]
-    sub = has_subsidy(w)
+    sub, hyb = has_subsidy(w), is_hybrid(w)
     if sub:
-        spec.append(("sub", "Subsidy", "s", GROUP_SUB))
+        spec.append(("sub", "Subsidy", "s", None))
     weights = GROUP_WEIGHTS[sub]
     out = []
     for key, label, kind, items in spec:
-        g = _weighted(w, items, lambda k: paper_done(w, k) if k.startswith("kp_") else bool(getattr(w, k)))
-        g.update({"key": key, "label": label, "kind": kind, "weight": weights[key]})
-        out.append(g)
+        if items is None:
+            rows = [dict(_block(w, k, l, False), weight=wt) for k, l, wt in GROUP_SUB]
+        else:
+            keep = [(k, l) for k, l in items if hyb or k not in BATTERY_KEYS]
+            rows = [dict(_block(w, k, l, False), weight=100.0 / len(keep)) for k, l in keep]
+        pct = int(round(sum(r["weight"] * r["frac"] for r in rows)))
+        left = [r["label"] for r in rows if not r["on"]]
+        text = ("%d of %d done" % (sum(1 for r in rows if r["on"]), len(rows))) + ((" \u00b7 left: " + ", ".join(left[:2]) + ("..." if len(left) > 2 else "")) if left else "")
+        out.append({"key": key, "label": label, "kind": kind, "weight": weights[key], "items": rows, "pct": min(pct, 100), "text": text})
     return out
 
 
@@ -397,7 +452,13 @@ def _rows_for(request):
         works = []
     if not (editor or director):
         keys = sales.keys_of(user)
-        works = [w for w in works if w.collection_id and payments.is_mine(keys, w.collection.sales_name)]
+        try:                                                # a customer just marked Won has no payment record yet: it is still this person's (sales person, or their own lead)
+            from . import viewmode
+            mine_q = viewmode.my_quotation_ids(user)
+        except Exception:
+            viewmode, mine_q = None, ()
+        works = [w for w in works if (w.collection_id and payments.is_mine(keys, w.collection.sales_name))
+                 or (viewmode is not None and viewmode.is_my_project(w, user, mine_q))]
     from store.models import Customer as StoreCustomer
     store_customers = list(StoreCustomer.objects.prefetch_related("lines", "payments"))
     from quotations import dashboard_stats as stats
@@ -407,6 +468,9 @@ def _rows_for(request):
     qids = [(w.collection.quotation_id if w.collection_id else None) or w.quotation_id for w in works]
     qids = [i for i in qids if i]
     qmap = {q["id"]: q for q in Quotation.objects.filter(id__in=qids).values("id", "offer_no", "final_quotation_price")}
+    pq = {q[0]: (q[1] or q[2] or 0) + (q[3] or 0) for q in Quotation.objects.filter(id__in=qids).values_list("id", "panel_quantity_manual", "panel_quantity", "panel2_quantity")}
+    for w in works:                                         # how many panels each project has, from its quotation (for "4 of 8 panels")
+        w._panel_total = pq.get((w.collection.quotation_id if w.collection_id else None) or w.quotation_id, 0)
     today = timezone.localdate()
     rows = []
     for w in works:
@@ -431,6 +495,7 @@ def _rows_for(request):
                      "kseb_done": kseb_steps(w)[1], "kseb_next": kseb_steps(w)[2],
                      "mat": material_pct(w, cust), "work": work_pct(w), "paper": paper_pct(w), "hand": handover_pct(w)})
         rows[-1]["groups"] = progress_groups(w)
+        rows[-1]["hybrid"], rows[-1]["hybrid_auto"] = is_hybrid(w), "hybrid" in (w.system or "").lower()
         rows[-1]["overall"] = overall_pct(rows[-1]["groups"])
     rows.sort(key=lambda r: (r["w"].booking_date or r["w"].commission_date or datetime.date.min, r["w"].project_id or ""), reverse=True)      # the latest won project first; no date last
     try:                                                   # the latest logged update of each project, for the one-line "Latest:" under its name
@@ -596,6 +661,30 @@ def progress(request):
         "editor": editor, "dates_editor": editor or _is_doc_person(user), "director": director, "risk_total": risk_total, "red_limit": EXPOSURE_RED, "stages": ProjectWork.STAGES, "stage": stage, "feas_choices": ProjectWork.FEASIBILITY})
 
 
+_BLOCK_LABEL = {k: "Material: " + l for k, l in GROUP_MAT}
+_BLOCK_LABEL.update({k: "Work: " + l for k, l in GROUP_WORK})
+
+
+def _set_pct(w, key, pct):
+    """Set how much of one Material / Work block is done (0-100).  100 ticks it, anything less un-ticks it and keeps the number."""
+    pct = max(0, min(100, int(pct)))
+    d = dict(w.item_pct or {})
+    if pct >= 100:
+        d.pop(key, None)
+        setattr(w, key, True)
+    else:
+        setattr(w, key, False)
+        if pct:
+            d[key] = pct
+        else:
+            d.pop(key, None)
+    w.item_pct = d
+    if key in PANEL_COUNT:                              # keep the count in step: 50% of 8 panels = 4
+        total = panel_total(w)
+        setattr(w, PANEL_COUNT[key][1], int(round(pct * total / 100.0)) if total else 0)
+    return pct
+
+
 @require_POST
 def progress_update(request, pk):
     w = get_object_or_404(ProjectWork, pk=pk)
@@ -631,9 +720,47 @@ def progress_update(request, pk):
     if P.get("action") == "subsidy":                    # the project does / does not have subsidy: shows or hides the Subsidy bar
         w.has_subsidy = not has_subsidy(w) if not any(getattr(w, k) for k, _l, _wt in GROUP_SUB) else True
         log = "Subsidy bar " + ("added" if w.has_subsidy else "removed")
+    elif P.get("action") == "hybrid":                   # shows / hides the Battery blocks
+        w.is_hybrid = not w.is_hybrid
+        log = "Hybrid system: Battery blocks " + ("added" if w.is_hybrid else "removed")
+    elif P.get("action") in ("pct", "panels") and stage in PCT_KEYS:
+        total = panel_total(w)
+        if P.get("action") == "panels":                 # "4 of 8 panels": the percentage follows from the count
+            if not total:
+                try:
+                    w.panel_total = total = max(0, int((P.get("total") or "0").strip()))
+                except ValueError:
+                    total = 0
+            try:
+                n = max(0, int((P.get("n") or "0").strip()))
+            except ValueError:
+                n = 0
+            if not total:
+                messages.warning(request, "Type how many panels the project has first.")
+                return redirect(back + "#p%d" % w.pk)
+            n = min(n, total)
+            pct = int(round(n * 100.0 / total))
+        else:
+            raw = (P.get("pct_custom") or "").strip() or (P.get("pct") or "0")
+            try:
+                pct = max(0, min(100, int(round(float(raw)))))
+            except ValueError:
+                pct = 0
+        if pct > 0 and not getattr(w, stage):
+            why = gate_message(w, stage)
+            if why:
+                messages.warning(request, why)
+                return redirect(back + "#p%d" % w.pk)
+        before = (w.item_pct or {}).get(stage, 100 if getattr(w, stage) else 0)
+        pct = _set_pct(w, stage, pct)
+        if P.get("action") == "panels" and pct < 100:
+            setattr(w, PANEL_COUNT[stage][1], n)
+        log = "%s %d%%%s (was %d%%)" % (_BLOCK_LABEL.get(stage, stage), pct, (" - %d of %d panels" % (getattr(w, PANEL_COUNT[stage][1]) if pct < 100 else total, total)) if stage in PANEL_COUNT and total else "", before)
+        if w.testing and w.meter_fix and not w.commission_date:
+            w.commission_date = timezone.localdate()
     elif stage in PAPER_KEYS:
         today, on = timezone.localdate(), paper_done(w, stage)
-        log = "%s %s" % ({"kp_feas": "KSEB feasibility", "kp_docs": "KSEB documents", "kp_meter": "Net meter application", "kp_reg": "KSEB registration fee"}.get(stage, "Commissioning"), "removed" if on else "done")
+        log = "%s %s" % ({"kp_feas": "KSEB feasibility", "kp_docs": "KSEB documents", "kp_meter": "Net meter application", "kp_reg": "KSEB registration fee", "kp_energy": "Energy meter"}.get(stage, "Commissioning"), "removed" if on else "done")
         kseb = dict(w.kseb or {})
         if stage == "kp_reg":
             if on:
@@ -648,8 +775,12 @@ def progress_update(request, pk):
             kseb.pop("docs", None) if on else kseb.__setitem__("docs", today.isoformat())
         elif stage == "kp_meter":
             kseb.pop("netmeter_app", None) if on else kseb.__setitem__("netmeter_app", today.isoformat())
+        elif stage == "kp_energy":
+            kseb.pop("energy_meter", None) if on else kseb.__setitem__("energy_meter", today.isoformat())
         else:
             w.commission_date = None if on else today
+            if on and w.testing and w.meter_fix:           # testing + meter fixing also make a project "commissioned": take that back too, or it would stay commissioned
+                w.meter_fix = False
         w.kseb = kseb
     elif stage in STAGE_KEYS or stage in NEW_KEYS:
         if not getattr(w, stage):
@@ -691,6 +822,8 @@ def progress_update(request, pk):
         if P.get("feasibility") in ("", "ok", "issue"):
             w.feasibility = P.get("feasibility")
         w.feasibility_note = (P.get("feasibility_note") or "").strip()[:300]
+    if w.item_pct:
+        w.item_pct = {k: v for k, v in w.item_pct.items() if k in PCT_KEYS and not getattr(w, k, False)}
     w.updated_by, w.updated_at = request.user, timezone.now()
     w.save()
     if log:
