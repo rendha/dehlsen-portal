@@ -104,7 +104,9 @@ def exposure(w, cust):
 
 
 def auto_ticks(w, cust):
-    """Tick BOS / inverter / panel when the store has issued every such line of this customer.  Returns True when something was ticked."""
+    """OFF.  The store issuing or buying material is not the same as dispatching it to the site, so nothing is ticked by itself any more:
+    BOS / inverter / panel are ticked (or given a percentage) by the people who send them.  Always returns an empty list."""
+    return []
     if cust is None:
         return False
     lines = list(cust.lines.all())
@@ -209,7 +211,7 @@ def has_subsidy(w):
 
 
 def is_hybrid(w):
-    return bool(w.is_hybrid) or "hybrid" in (w.system or "").lower()
+    return bool(w.is_hybrid) or "hybrid" in (w.system or "").lower() or bool(getattr(w, "_q_hybrid", False))
 
 
 def panel_total(w):
@@ -219,9 +221,10 @@ def panel_total(w):
         try:
             from quotations.models import Quotation
             qid = (w.collection.quotation_id if w.collection_id else None) or w.quotation_id
-            q = Quotation.objects.filter(pk=qid).values_list("panel_quantity_manual", "panel_quantity", "panel2_quantity").first() if qid else None
+            q = Quotation.objects.filter(pk=qid).values_list("panel_quantity_manual", "panel_quantity", "panel2_quantity", "system_type").first() if qid else None
             if q:
                 n = (q[0] or q[1] or 0) + (q[2] or 0)
+                w._q_hybrid = "hybrid" in (q[3] or "").lower()
         except Exception:
             n = 0
         w._panel_total = n
@@ -468,9 +471,9 @@ def _rows_for(request):
     qids = [(w.collection.quotation_id if w.collection_id else None) or w.quotation_id for w in works]
     qids = [i for i in qids if i]
     qmap = {q["id"]: q for q in Quotation.objects.filter(id__in=qids).values("id", "offer_no", "final_quotation_price")}
-    pq = {q[0]: (q[1] or q[2] or 0) + (q[3] or 0) for q in Quotation.objects.filter(id__in=qids).values_list("id", "panel_quantity_manual", "panel_quantity", "panel2_quantity")}
-    for w in works:                                         # how many panels each project has, from its quotation (for "4 of 8 panels")
-        w._panel_total = pq.get((w.collection.quotation_id if w.collection_id else None) or w.quotation_id, 0)
+    pq = {q[0]: ((q[1] or q[2] or 0) + (q[3] or 0), "hybrid" in (q[4] or "").lower()) for q in Quotation.objects.filter(id__in=qids).values_list("id", "panel_quantity_manual", "panel_quantity", "panel2_quantity", "system_type")}
+    for w in works:                                         # how many panels each project has, and whether it is a hybrid system, from its quotation
+        w._panel_total, w._q_hybrid = pq.get((w.collection.quotation_id if w.collection_id else None) or w.quotation_id, (0, False))
     today = timezone.localdate()
     rows = []
     for w in works:
@@ -495,7 +498,7 @@ def _rows_for(request):
                      "kseb_done": kseb_steps(w)[1], "kseb_next": kseb_steps(w)[2],
                      "mat": material_pct(w, cust), "work": work_pct(w), "paper": paper_pct(w), "hand": handover_pct(w)})
         rows[-1]["groups"] = progress_groups(w)
-        rows[-1]["hybrid"], rows[-1]["hybrid_auto"] = is_hybrid(w), "hybrid" in (w.system or "").lower()
+        rows[-1]["hybrid"], rows[-1]["hybrid_auto"] = is_hybrid(w), ("hybrid" in (w.system or "").lower() or bool(getattr(w, "_q_hybrid", False)))
         rows[-1]["overall"] = overall_pct(rows[-1]["groups"])
     rows.sort(key=lambda r: (r["w"].booking_date or r["w"].commission_date or datetime.date.min, r["w"].project_id or ""), reverse=True)      # the latest won project first; no date last
     try:                                                   # the latest logged update of each project, for the one-line "Latest:" under its name
@@ -572,7 +575,7 @@ def progress(request):
     rows = _rows_for(request)
     from . import viewmode
     if viewmode.project_mine(request):                 # My view: just the list of this person's projects; tap one for its workflow
-        return render(request, "portal/project_mine.html", {"rows": newest_first(rows)})
+        return render(request, "portal/project_mine.html", {"rows": newest_first(rows), "editor": editor})
     tab = request.GET.get("tab") if request.GET.get("tab") in dict(TABS) else "live"      # the page opens on the Live tab (one row per stage)
     q = (request.GET.get("q") or "").strip().lower()
     counts = {"risk": sum(1 for r in rows if r["risk"]), "bank": sum(1 for r in rows if r["bank"]),

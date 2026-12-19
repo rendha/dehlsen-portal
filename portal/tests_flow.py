@@ -114,14 +114,14 @@ class StoreAndPaymentTests(TestCase):
         Line.objects.create(customer=c, group="bos", name="Earthing rod", quantity=1, store_status=status)
         return c
 
-    def test_7_store_issued_bos_ticks_the_stage_and_logs_the_journey(self):
+    def test_7_store_issued_bos_does_not_tick_the_stage(self):
         from .project_work import auto_ticks
         c = self._store_customer("done")
         w = ProjectWork.objects.get(pk=self.w.pk)
         self.assertFalse(w.bos)
         ticked = auto_ticks(w, c)
-        self.assertIn("bos", ticked)
-        self.assertTrue(w.bos)
+        self.assertFalse(ticked)        # the store issuing material is not dispatch: nothing is ticked by itself
+        self.assertFalse(w.bos)
 
     def test_8_store_not_issued_does_not_tick(self):
         from .project_work import auto_ticks
