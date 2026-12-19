@@ -138,11 +138,21 @@ class Command(BaseCommand):
                 w, x, why = by_id[i]
                 col = w.collection
                 if col is not None and x.collection_id is None:
-                    x.collection, x.project_id = col, col.project_id
-                    x.save(update_fields=["collection", "project_id"])
+                    from portal.models import Collection
+                    keep_id = (x.project_id or "").strip()
                     w.collection = None
                     w.save(update_fields=["collection"])
-                    self.stdout.write("[%d] Accounts record %s moved to the finished project %s" % (i, col.project_id, x.name))
+                    if keep_id and keep_id != col.project_id and not Collection.objects.filter(project_id=keep_id).exists():
+                        old_id = col.project_id                       # the real project keeps its own number; the Accounts record takes it
+                        col.project_id = keep_id
+                        col.save(update_fields=["project_id"])
+                        x.collection = col
+                        x.save(update_fields=["collection"])
+                        self.stdout.write("[%d] Accounts record %s moved to %s and renamed to its project number %s" % (i, old_id, x.name, keep_id))
+                    else:
+                        x.collection, x.project_id = col, col.project_id
+                        x.save(update_fields=["collection", "project_id"])
+                        self.stdout.write("[%d] Accounts record %s moved to the finished project %s" % (i, col.project_id, x.name))
                 elif col is not None and col.pk != x.collection_id:
                     self.stdout.write("[%d] NOTE: %s has Accounts record %s and the finished project already has %s. Compare them; if %s is the mistaken one use remove_sheet_duplicate." % (
                         i, w.name, col.project_id, x.collection.project_id, col.project_id))

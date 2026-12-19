@@ -14,7 +14,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--drop", required=True, help="project ID of the mistaken record, e.g. S-IMDADSHA")
-        parser.add_argument("--keep", required=True, help="name of the real customer to keep")
+        parser.add_argument("--keep", required=True, help="the real customer to keep: its project ID (e.g. DH-OLD/273) or its exact name in Accounts")
         parser.add_argument("--apply", action="store_true")
 
     def handle(self, *a, **o):
@@ -25,7 +25,9 @@ class Command(BaseCommand):
         if bad is None:
             raise CommandError("No Accounts record with project ID %s." % drop_pid)
         key = _compact(o["keep"])
-        keep = [c for c in Collection.objects.all() if _compact(c.customer) == key]
+        keep = list(Collection.objects.filter(project_id=o["keep"].strip()))          # a project ID is exact
+        if not keep:
+            keep = [c for c in Collection.objects.all() if _compact(c.customer) == key]
         if len(keep) != 1:
             raise CommandError("Found %d Accounts records named %s (need exactly 1)." % (len(keep), o["keep"]))
         keep = keep[0]
