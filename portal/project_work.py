@@ -799,6 +799,8 @@ def progress_update(request, pk):
         log = "%s %s" % (str(label)[:1].upper() + str(label)[1:], "ticked" if getattr(w, stage) else "un-ticked")
         if stage == "testing" and w.testing:
             w.inv_program = True
+        if stage in ("testing", "meter_fix") and not getattr(w, stage) and w.commission_date == timezone.localdate():
+            w.commission_date = None                        # the date was put there today when both were ticked: un-ticking one takes it back (an older commissioning date stays)
         if w.testing and w.meter_fix and not w.commission_date:
             w.commission_date = timezone.localdate()
     else:
