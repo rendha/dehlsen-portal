@@ -2,7 +2,9 @@
 master data (Project progress) by name; whatever is missing is added, and nothing that already exists is changed.
    py manage.py add_sheet_customers            -> only lists what it found and what it would add
    py manage.py add_sheet_customers --apply    -> adds the missing records
-A name that is only SIMILAR to an existing one (not the same) is never linked or added: it is shown as CHECK so you can decide."""
+A name that is only SIMILAR to an existing one (not the same) is never linked or added: it is shown as CHECK so you can decide.
+By default it adds only the ACCOUNTS record (money received / due).  It makes a live project in master data only with --with-projects:
+these are mostly old or finished customers and must not appear as new live projects."""
 import datetime
 from decimal import Decimal
 
@@ -49,9 +51,11 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--apply", action="store_true", help="really add them (default: only list)")
+        parser.add_argument("--with-projects", action="store_true", help="also add a live project in master data (not wanted for finished customers)")
 
     def handle(self, *args, **opts):
         apply_ = opts["apply"]
+        wp = opts["with_projects"]
         cols = list(Collection.objects.all())
         works = list(ProjectWork.objects.all())
         new_col = new_work = linked = skipped = 0
@@ -81,8 +85,9 @@ class Command(BaseCommand):
                 todo.append("add to Accounts")
                 new_col += 1
             if work is None:
-                todo.append("add to master data")
-                new_work += 1
+                if wp:
+                    todo.append("add to master data")
+                    new_work += 1
             elif col is not None and not work.collection_id:
                 todo.append("link master to Accounts")
                 linked += 1
@@ -106,11 +111,11 @@ class Command(BaseCommand):
                         Payment.objects.create(collection=col, amount=got, date=date, stage="other", from_sheet=True, confirmed=True,
                                                note="Total received as per the sales sheet")
                     cols.append(col)
-                if work is None:
+                if work is None and wp:
                     work = ProjectWork.objects.create(name=name[:200], name_key=key, project_id=col.project_id, collection=col, kw=kw,
                                                       sales_person=sales, booking_date=date)
                     works.append(work)
-                elif not work.collection_id:
+                elif work is not None and not work.collection_id:
                     work.collection, work.project_id = col, col.project_id
                     work.save()
         self.stdout.write("%s %d new Accounts record(s), %d new master-data customer(s), %d link(s).  Not touched (similar name, please check): %d"

@@ -4,6 +4,10 @@ a customer added to Accounts from a sheet that got a second project instead of j
    py manage.py find_duplicate_projects --apply --ids 41,57    -> removes exactly those live projects (ids from the list)
    py manage.py find_duplicate_projects --search vasil         -> shows every project whose name has "vasil", to see the pair by eye
    py manage.py find_duplicate_projects --apply --ids 41 --into 12   -> removes live project 41 and keeps project 12 (when the two do not match by phone/name)
+   py manage.py find_duplicate_projects --ids 41 --alone              -> shows the live project 41 that has NO finished twin in the project list (the customer is only in Accounts)
+   py manage.py find_duplicate_projects --apply --ids 41 --alone      -> removes that live project only; the customer's Accounts record and payments stay
+   py manage.py find_duplicate_projects --sheet                       -> lists every live project that came from the sales-sheet import (project ID starts with S-)
+   --ids may hold several numbers: --apply --ids 41,52,60 --alone
 When a live project is removed, its Accounts record (if any) is moved onto the finished project that has none, so the payment record is kept.
 Photos, journey notes and ticks of the removed project go with it, so the list shows how many there are: only remove what you have checked."""
 from django.core.management.base import BaseCommand, CommandError
@@ -47,7 +51,9 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--apply", action="store_true")
         parser.add_argument("--ids", default="", help="comma separated ids of the live projects to remove")
+        parser.add_argument("--sheet", action="store_true", help="list the live projects added by the sales-sheet import (project ID S-...)")
         parser.add_argument("--search", default="", help="list every project whose name contains this text")
+        parser.add_argument("--alone", action="store_true", help="with --ids: remove a live project that has no finished twin; its Accounts record is kept")
         parser.add_argument("--into", type=int, default=0, help="with one --ids: the project to keep (its id), when the pair is not found automatically")
 
     def _line(self, w):
@@ -62,6 +68,33 @@ class Command(BaseCommand):
             self.stdout.write("%d project(s) with %r in the name:" % (hits.count(), o["search"]))
             for w in hits:
                 self.stdout.write("   " + self._line(w))
+            return
+        if o["sheet"]:
+            hits = [w for w in ProjectWork.objects.select_related("collection").filter(project_id__startswith="S-").order_by("name") if not w.commissioned]
+            self.stdout.write("%d live project(s) added from the sales sheets:" % len(hits))
+            for w in hits:
+                self.stdout.write("   " + self._line(w))
+            self.stdout.write("Any with 0 ticks and nothing related is safe to remove: --apply --ids <numbers> --alone  (the Accounts record stays).")
+            return
+        if o["alone"]:
+            ids = [int(i) for i in o["ids"].replace(" ", "").split(",") if i.strip().isdigit()]
+            if not ids:
+                raise CommandError("Give --ids with the number of the live project.")
+            for i in ids:
+                w = ProjectWork.objects.select_related("collection").filter(pk=i).first()
+                if w is None:
+                    raise CommandError("No project with id %d." % i)
+                if w.commissioned:
+                    raise CommandError("[%d] %s is a finished project: not removing it." % (i, w.name))
+                self.stdout.write(("REMOVE " if o["apply"] else "WOULD REMOVE ") + self._line(w))
+                if w.collection_id:
+                    self.stdout.write("       Accounts record %s (%s) stays, with its %d payment(s)." % (
+                        w.collection.project_id, w.collection.customer, Payment.objects.filter(collection=w.collection).count()))
+                if o["apply"]:
+                    w.delete()
+                    self.stdout.write("[%d] Removed the live project. The Accounts record was not touched." % i)
+            if not o["apply"]:
+                self.stdout.write("Dry run: nothing changed. Add --apply to remove.")
             return
         works = list(ProjectWork.objects.select_related("collection"))
         finished = [w for w in works if w.commissioned]

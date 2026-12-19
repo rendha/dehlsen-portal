@@ -3,12 +3,11 @@
 {% block head %}<style>
 .tm{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
 .tm .hd{display:flex;align-items:center;gap:12px;margin:0 0 6px}
-.tm .av{width:56px;height:56px;border-radius:50%;flex:none;object-fit:cover;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;letter-spacing:.5px;overflow:hidden}
-.tm .hd h3{margin:0;font-size:16px}.tm .hd small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
-.tm .hd .ed{margin-left:auto;font-size:12px;color:var(--blue);text-decoration:none;border:1px solid var(--blue);border-radius:8px;padding:4px 10px}
-.tm .nr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
-.tm .no{flex:1;font-size:17px;font-weight:600;letter-spacing:.5px;color:var(--ink)}
-.tm .nr a{border-radius:8px;padding:7px 14px;font-size:13px;text-decoration:none;font-weight:600}
+.tm .av{width:72px;height:72px;border-radius:50%;flex:none;object-fit:cover;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:26px;letter-spacing:.5px;overflow:hidden}
+.tm .hd h3{margin:0;font-size:20px;line-height:1.2}.tm .hd small{display:block;color:var(--blue);font-weight:600;font-size:14px;margin-top:3px}.tm .who{flex:1;min-width:0}
+.tm .hd .ed{align-self:flex-start;font-size:12px;color:var(--blue);text-decoration:none;border:1px solid var(--blue);border-radius:8px;padding:4px 10px}
+.tm .bt{display:flex;gap:8px;margin-top:10px}.tm .bt a{flex:1;text-align:center}
+.tm .bt a{border-radius:10px;padding:10px 12px;font-size:14px;text-decoration:none;font-weight:600}
 .tm .c{background:var(--blue);color:#fff}.tm .w{border:1px solid var(--blue);color:var(--blue)}
 .tm-s{display:flex;gap:8px;margin:0 0 12px}.tm-s input{flex:1;min-width:0}
 .msg{padding:10px 12px;border-radius:10px;margin:0 0 10px;font-size:14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--blue)}
@@ -21,8 +20,8 @@
 {% if editor %}<p style="margin:0 0 12px"><a class="btn auto" style="padding:8px 14px" href="{% url 'team_new' %}">+ Add a person</a></p>{% endif %}
 {% for p in people %}<div class="tm"><div class="hd">
 {% if p.has_photo %}<img class="av" src="{% url 'team_photo' p.pk %}" alt="{{ p.name }}" loading="lazy">{% else %}<span class="av">{{ p.initials }}</span>{% endif %}
-<div><h3>{{ p.name }}</h3>{% if p.designation %}<small>{{ p.designation }}</small>{% endif %}</div>
+<div class="who"><h3>{{ p.name }}</h3>{% if p.designation %}<small>{{ p.designation }}</small>{% endif %}</div>
 {% if editor %}<a class="ed" href="{% url 'team_edit' p.pk %}">Edit</a>{% endif %}</div>
-{% for n in p.numbers %}<div class="nr"><span class="no">{{ n.shown }}</span><a class="c" href="tel:{{ n.tel }}">Call</a><a class="w" href="https://wa.me/{{ n.wa }}" target="_blank" rel="noopener">WhatsApp</a></div>{% endfor %}
+{% for n in p.numbers %}<div class="bt">{% if forloop.counter == 1 %}<a class="c" href="tel:{{ n.tel }}">&#128222; Call</a><a class="w" href="https://wa.me/{{ n.wa }}" target="_blank" rel="noopener">WhatsApp</a>{% else %}<a class="c" href="tel:{{ n.tel }}">&#128222; Call 2nd number</a><a class="w" href="https://wa.me/{{ n.wa }}" target="_blank" rel="noopener">WhatsApp 2nd</a>{% endif %}</div>{% endfor %}
 </div>{% empty %}<div class="card" style="text-align:center;color:var(--mut)">{% if q %}Nobody matches &ldquo;{{ q }}&rdquo;.{% else %}No numbers added yet.{% endif %}</div>{% endfor %}
 </div></div>{% endblock %}

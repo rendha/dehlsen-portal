@@ -192,7 +192,7 @@ def paper_pct(w):
 
 # The four bars of a project (My view), each filled by its own ticks.  Material 50, Work 35, Documentation 15 of the whole;
 # when the project has subsidy: Material 45, Work 30, Documentation 15, Subsidy 10.
-GROUP_MAT = [("panel_done", "Panel", 20), ("inverter_done", "Inverter", 20), ("bos", "BOS", 20), ("earthing", "Earthing", 20), ("meter_mat", "Net meter", 20)]
+GROUP_MAT = [("structure_mat", "Structure", 17), ("panel_done", "Panel", 17), ("inverter_done", "Inverter", 17), ("bos", "BOS", 17), ("earthing", "Earthing", 16), ("meter_mat", "Net meter", 16)]
 GROUP_WORK = [("structure", "Structure", 20), ("panel_mount", "Panel mounting", 20), ("bos_fit", "BOS fitting", 20), ("inverter_fit", "Inverter fitting", 20), ("meter_fix", "Net meter fixing", 20)]
 GROUP_DOCS = [("kp_feas", "Feasibility", 33), ("kp_reg", "Registration fee", 33), ("kp_comm", "Commissioning", 34)]
 GROUP_SUB = [("subsidy_reg", "MNRE registration", 25), ("subsidy_docs", "All documents uploaded", 25), ("subsidy_redeem", "Redeem subsidy", 25), ("subsidy_paid", "Subsidy disbursed", 25)]

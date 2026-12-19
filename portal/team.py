@@ -1,5 +1,5 @@
 """The Team tile: everybody's name, job title, photo and phone number, with Call and WhatsApp buttons.
-Everyone who is logged in can look; the project editors, directors and admins can add people and change them."""
+Everyone who is logged in can look; only the directors and admins can add people and change them."""
 import re
 
 from django.contrib import messages
@@ -9,7 +9,6 @@ from django.views.decorators.http import require_POST
 
 from .gallery import _shrink
 from .models import TeamContact
-from .project_work import can_edit
 
 PHOTO_SIDE = 480
 MAX_UPLOAD = 15 * 1024 * 1024
@@ -31,6 +30,11 @@ def _initials(name):
     return ("".join(w[0] for w in parts[:2]) or "?").upper()
 
 
+def can_manage(user):
+    from .views import _is_director          # directors and admins only
+    return bool(user.is_authenticated and _is_director(user))
+
+
 def home(request):
     q = (request.GET.get("q") or "").strip()
     rows = TeamContact.objects.filter(active=True).defer("photo")
@@ -38,7 +42,7 @@ def home(request):
         rows = rows.filter(name__icontains=q) | rows.filter(phone__contains=q) | rows.filter(phone2__contains=q) | rows.filter(designation__icontains=q)
     people = [{"pk": p.pk, "name": p.name, "designation": p.designation, "has_photo": p.has_photo, "initials": _initials(p.name),
                "numbers": [_row(n) for n in (p.phone, p.phone2) if n]} for p in rows.order_by("sort", "name")]
-    return render(request, "portal/team.html", {"people": people, "q": q, "count": len(people), "editor": can_edit(request.user)})
+    return render(request, "portal/team.html", {"people": people, "q": q, "count": len(people), "editor": can_manage(request.user)})
 
 
 def photo(request, pk):
@@ -52,7 +56,7 @@ def photo(request, pk):
 
 
 def edit(request, pk=None):
-    if not can_edit(request.user):
+    if not can_manage(request.user):
         messages.warning(request, "Only the admins can change the team list.")
         return redirect("team")
     person = get_object_or_404(TeamContact.objects.defer("photo"), pk=pk) if pk else None
