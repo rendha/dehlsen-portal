@@ -70,7 +70,7 @@
                     <div class="tbs-results" id="tbs_phone_results" hidden></div></div>
                 <div><label>Site</label><select name="site" id="tbs_site" class="form-control"><option value="">-</option></select></div>
                 <div><label>Location (if no site)</label><input name="location" class="form-control" placeholder="Area / address"></div>
-                <div><label>Service</label><input name="service" class="form-control" list="tbs_services" value="{% if kind != 'services' %}Cleaning{% endif %}" placeholder="{% if kind == 'services' %}e.g. Inverter issue, Earthing check{% endif %}" autocomplete="off"></div>
+                <div><label>Service</label><input name="service" id="tbs_service" class="form-control" list="tbs_services" value="{% if kind != 'services' %}Cleaning{% endif %}" placeholder="{% if kind == 'services' %}e.g. Inverter issue, Earthing check{% endif %}" autocomplete="off"></div>
                 <div><label>Wanted by (optional)</label><input type="date" name="wanted_by" class="form-control" min="{{ today|date:'Y-m-d' }}"></div>
                 <div style="grid-column: 1 / -1"><label>Note (optional)</label><input name="note" class="form-control" placeholder="e.g. call before coming"></div>
             </div>
@@ -171,6 +171,16 @@
     document.addEventListener('click', function (e) {
         if (!e.target.closest('.tbs-pick')) { nameBox.hidden = true; phoneBox.hidden = true; }
     });
+})();
+</script>
+<script>
+(function () {   // the box starts as "Cleaning": the browser then lists only services that match it. Emptying it on tap shows every service; leaving it empty puts the old words back.
+    var s = document.getElementById('tbs_service'), old = '';
+    if (!s) { return; }
+    function clear() { if (s.value) { old = s.value; s.placeholder = old; s.value = ''; } }
+    s.addEventListener('focus', clear);
+    s.addEventListener('click', function () { if (s.value && s.value === old) { clear(); } });
+    s.addEventListener('blur', function () { if (!s.value && old) { s.value = old; } });
 })();
 </script>
 {% endif %}
