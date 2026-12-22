@@ -1,6 +1,6 @@
 {% extends "portal/base.html" %}
 {% block title %}Crew plan · Dehlsen Energy{% endblock %}
-{% block head %}<style>
+{% block head %}<style>.cg{font-size:12px;color:var(--mut,#93a8c9);margin:8px 0 4px;font-weight:600}.cc{display:flex;flex-wrap:wrap;gap:6px}.cp{display:inline-block;margin:0!important}.cp input{position:absolute;opacity:0;pointer-events:none}.cp span{display:inline-block;border:1px solid var(--line,#2c4166);border-radius:999px;padding:8px 14px;cursor:pointer;font-size:14px}.cp input:checked+span{background:#3B73B9;border-color:#6fa0e0;color:#fff}.cp input:focus-visible+span{outline:2px solid #6fa0e0}.going{margin:10px 0 6px;font-size:13px;opacity:.9}
 .cal{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}
 .cal th{font-size:11px;color:var(--muted,var(--t-666677,#666677));font-weight:600;padding:2px 0}
 .cal td{padding:0}
@@ -66,14 +66,13 @@
 <h4 style="margin:16px 0 0">Add to {{ sel|date:"j M" }}</h4>
 <form method="post" action="{% url 'crew_add' %}" class="f">{% csrf_token %}
 <input type="hidden" name="date" value="{{ sel|date:'Y-m-d' }}">
-<label>Who is going</label>
-<select name="team" id="team" onchange="crewPick(this)" required><option value="">Choose a contractor...</option>
-{% for grp, names in contractors %}<optgroup label="{% if grp == 'Our team' %}Our team{% else %}{{ grp }} contractors{% endif %}">{% for n in names %}<option value="{{ n }}" data-work="{{ grp }}">{{ n }}</option>{% endfor %}</optgroup>{% endfor %}
-<option value="__other__">Other (type the name)</option></select>
-<input name="team_other" id="team_other" list="teams" placeholder="Type the name(s), e.g. Ravi, Anil" autocomplete="off" style="display:none">
+<label>Who is going <span style="font-weight:400">(tap everyone who goes)</span></label>
+{% for grp, names in contractors %}<div class="cg">{% if grp == 'Our team' %}Our team{% else %}{{ grp }} contractors{% endif %}</div><div class="cc">{% for n in names %}<label class="cp"><input type="checkbox" name="team" value="{{ n }}" data-work="{{ grp }}"><span>{{ n }}</span></label>{% endfor %}</div>{% endfor %}
+<div class="going" id="going">Nobody selected yet</div>
+<input name="team_other" id="team_other" list="teams" placeholder="Someone else? Type the name(s), e.g. Ravi, Anil" autocomplete="off">
 <datalist id="teams">{% for t in teams %}<option value="{{ t }}">{% endfor %}</datalist>
-<label>Work</label><select name="work" id="work">{% for w in works %}<option>{{ w }}</option>{% endfor %}</select>
-<label>Site (pick a customer, or type any place)</label><input name="site" list="sites" required placeholder="Customer name" autocomplete="off">
+<label>Work</label><select name="work" id="work">{% for w in works %}<option{% if w == prefill_work %} selected{% endif %}>{{ w }}</option>{% endfor %}</select>
+<label>Site (pick a customer, or type any place)</label><input name="site" list="sites" required placeholder="Customer name" autocomplete="off" value="{{ prefill_site }}">
 <datalist id="sites">{% for n, loc in sites %}<option value="{{ n }}">{{ loc }}</option>{% endfor %}</datalist>
 <label>Note (optional)</label><input name="note" placeholder="e.g. carry 10 panels, start 8 am">
 <button class="btn o" type="submit" style="margin-top:12px">Add to the list</button>
@@ -81,5 +80,9 @@
 {% endif %}
 {% else %}<div class="note">Tap a date above to see who is going where.</div>{% endif %}
 </div></div>
-<script>function crewPick(s){var o=document.getElementById('team_other'),other=s.value==='__other__';o.style.display=other?'block':'none';o.required=other;if(other)o.focus();
-var w=s.options[s.selectedIndex].getAttribute('data-work');if(w){var sel=document.getElementById('work');for(var i=0;i<sel.options.length;i++)if(sel.options[i].value===w)sel.selectedIndex=i;}}</script>{% endblock %}
+<script>(function(){var boxes=document.querySelectorAll('input[name=team]'),g=document.getElementById('going'),o=document.getElementById('team_other'),w=document.getElementById('work'),touched=false;
+if(w)w.addEventListener('change',function(){touched=true});
+function show(){var l=[];boxes.forEach(function(b){if(b.checked)l.push(b.value)});(o.value||'').split(',').forEach(function(x){x=x.trim();if(x)l.push(x)});g.textContent=l.length?'Going: '+l.join(', '):'Nobody selected yet'}
+boxes.forEach(function(b){b.addEventListener('change',function(){show();var first=null;boxes.forEach(function(x){if(x.checked&&!first)first=x});
+ if(b.checked&&!touched&&first===b){var wk=b.getAttribute('data-work');for(var i=0;i<w.options.length;i++)if(w.options[i].value===wk)w.selectedIndex=i}})});
+o.addEventListener('input',show);show()})();</script>{% endblock %}

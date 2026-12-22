@@ -37,8 +37,11 @@ def _match(site):
     return qs.first() if qs.count() == 1 else None
 
 
-def _back(day):
-    return redirect(reverse("crew") + "?d=" + day.isoformat())
+def _back(day, site="", work=""):
+    url = reverse("crew") + "?d=" + day.isoformat()
+    if site:                                            # after adding, the site and work stay filled in: the next team for the same job is one tap away
+        url += "&s=" + quote(site[:200]) + "&w=" + quote(work[:30])
+    return redirect(url)
 
 
 def whatsapp_text(day, items):
@@ -95,6 +98,7 @@ def crew(request):
     if editor:
         ctx["works"] = [w for w, _l in CrewAssignment.WORKS]
         ctx["contractors"] = CONTRACTORS
+        ctx["prefill_site"], ctx["prefill_work"] = request.GET.get("s", "")[:200], request.GET.get("w", "")[:30]
         ctx["teams"] = list(CrewAssignment.objects.order_by("-id").values_list("team", flat=True).distinct()[:80])
         ctx["sites"] = list(ProjectWork.objects.order_by("name").values_list("name", "location"))
     return render(request, "portal/crew.html", ctx)
@@ -106,19 +110,19 @@ def crew_add(request):
         messages.error(request, "Only Riswan, Fidha and the directors can plan the crew.")
         return redirect("crew")
     day = _date(request.POST.get("date"), timezone.localdate())
-    team = request.POST.get("team", "").strip()
-    if team == "__other__" or not team:
-        team = request.POST.get("team_other", "").strip()
+    names = [n.strip() for n in request.POST.getlist("team") if n.strip() and n.strip() != "__other__"]       # every name that was tapped
+    names += [n.strip() for n in request.POST.get("team_other", "").replace(";", ",").split(",") if n.strip()]  # and anyone typed by hand
+    team = ", ".join(dict.fromkeys(names))               # no name twice
     site = request.POST.get("site", "").strip()
     if not team or not site:
-        messages.error(request, "Choose who is going (or type a name under Other) and which site.")
+        messages.error(request, "Tap who is going (or type a name) and say which site.")
         return _back(day)
     proj = _match(site)
     CrewAssignment.objects.create(
         date=day, team=team[:200], work=request.POST.get("work") or "Other", project=proj,
         site="" if proj else site[:200], note=request.POST.get("note", "").strip()[:300], created_by=request.user)
     messages.success(request, f"Added: {team} to {proj.name if proj else site}.")
-    return _back(day)
+    return _back(day, proj.name if proj else site, request.POST.get("work") or "")
 
 
 @require_POST
