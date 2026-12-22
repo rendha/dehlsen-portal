@@ -29,6 +29,7 @@
     </div>
 
     {% if mode != 'form' %}
+    <div class="card-box" style="padding-bottom:6px"><a class="btn btn-primary" href="{% url 'to_schedule_new' %}{% if kind %}?type={{ kind }}{% endif %}">+ Add a customer to the list</a></div>
     <div class="card-box">
         <b>Pending ({{ pending|length }})</b>
         {% for r in pending %}
