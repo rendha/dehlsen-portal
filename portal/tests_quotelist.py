@@ -35,7 +35,7 @@ class QuoteListTests(TestCase):
         self.assertEqual(r.status_code, 200)
         html = r.content.decode()
         self.assertIn("A/1", html); self.assertIn("A/2", html); self.assertNotIn("B/9", html)
-        self.assertIn("Growatt 5kW", html); self.assertIn("5 kW", html); self.assertIn("Waaree 540W x 10", html); self.assertNotIn("&#8377; ₹", html); self.assertIn("/sales/view/%d/Dr_Test_5kW.pdf" % self.q1.id, html); self.assertIn("Delete", html); self.assertIn(">OK<", html)
+        self.assertIn("Growatt 5kW", html); self.assertIn("5 kW", html); self.assertIn("Waaree 540W x 10", html); self.assertNotIn("&#8377; ₹", html); self.assertIn("/sales/view/%d/Dr_Test_5kW.pdf" % self.q1.id, html); self.assertIn("Delete", html); self.assertIn("Use this quotation", html); self.assertIn("View PDF", html)
 
     def test_ok_makes_it_the_leads_quotation(self):
         self.client.post("/leads/%d/link/save/" % self.lead.id, {"quotation": self.q2.id})
