@@ -34,8 +34,27 @@ def _rows(qs, linked):
         out.append({"id": q.id, "offer": q.offer_no or ("#%s" % q.id), "name": q.business_name or q.customer_name, "contact": q.customer_name if q.business_name and q.customer_name and q.customer_name != q.business_name else "", "phone": q.phone, "date": q.date,
                     "made": getattr(q, "created_at", None), "kw": q.system_size, "price": sales.indian(q.final_quotation_price) if q.final_quotation_price else "",
                     "won": q.is_customer, "lead": linked.get(q.id), "system": q.get_system_type_display(), "dcr": q.get_panel_dcr_status_display(),
-                    "inverter": q.inverter_make, "place": q.location, "nth": n, "of": len(same), "latest": len(same) > 1 and n == len(same)})
+                    "inverter": q.inverter_make, "place": q.location, "nth": n, "of": len(same), "latest": len(same) > 1 and n == len(same),
+                    "panel": _panel_text(q), "inv": _inverter_text(q)})
     return out
+
+
+def _panel_text(q):
+    """'Waaree 540W x 6' (and the second panel for a DCR + Non-DCR quotation)."""
+    def one(opt, qty):
+        if not opt:
+            return ""
+        w = format(opt.wattage.normalize(), "f") if opt.wattage is not None else ""
+        return ("%s %sW x %s" % (opt.company, w, qty)).strip() if qty else ("%s %sW" % (opt.company, w)).strip()
+    qty1 = q.panel_quantity_manual if q.panel_quantity_manual else q.panel_quantity
+    parts = [one(q.panel_option, qty1)]
+    if getattr(q, "panel2_option", None):
+        parts.append(one(q.panel2_option, q.panel2_quantity))
+    return " + ".join(p for p in parts if p)
+
+
+def _inverter_text(q):
+    return " ".join(x for x in (q.inverter_make, q.inverter_model) if x).strip()
 
 
 def _linked_map():
@@ -53,20 +72,27 @@ def link(request, pk):
     Quotation = _quotations()
     q = (request.GET.get("q") or "").strip()
     linked = _linked_map()
-    qs = Quotation.objects.all()
+    mine = _digits(lead.phone)
     if q:
         d = _digits(q)
         flt = Q(customer_name__icontains=q) | Q(business_name__icontains=q) | Q(offer_no__icontains=q)
         if len(d) >= 4:
             flt |= Q(phone__icontains=d[-10:])
-        qs = qs.filter(flt)
-    mine = _digits(lead.phone)
+        qs = Quotation.objects.filter(flt)
+    else:
+        # this customer's own quotations: same phone, the same name, and the one already linked
+        flt = Q(pk=lead.quotation_id) if lead.quotation_id else Q(pk__isnull=True)
+        if mine:
+            flt |= Q(phone__icontains=mine)
+        if lead.customer_name:
+            flt |= Q(customer_name__iexact=lead.customer_name) | Q(business_name__iexact=lead.customer_name)
+        qs = Quotation.objects.filter(flt)
     rows = _rows(qs.order_by("-date", "-id")[:60], linked)
     for r in rows:
         r["same"] = bool(mine and _digits(r["phone"]) == mine)
-    rows.sort(key=lambda r: (not r["same"], 0))          # same phone first, the date order is kept
-    current = Quotation.objects.filter(pk=lead.quotation_id).first() if lead.quotation_id else None
-    return render(request, "portal/lead_link.html", {"lead": lead, "rows": rows, "q": q, "current": current, "mode": "link"})
+        r["current"] = r["id"] == lead.quotation_id
+    rows.sort(key=lambda r: (not r["current"], not r["same"], 0))   # the lead's own first, then same phone; date order kept
+    return render(request, "portal/lead_link.html", {"lead": lead, "rows": rows, "q": q, "mode": "link"})
 
 
 @login_required
@@ -91,6 +117,42 @@ def link_save(request, pk):
     _lead_log(lead, request.user, "quote", "linked quotation %s" % (quote.offer_no or quote.pk), alert=False)
     messages.success(request, "Quotation %s linked to %s." % (quote.offer_no or quote.pk, lead.customer_name))
     return redirect("leads")
+
+
+@login_required
+@require_POST
+def delete_quotation(request, pk, qid):
+    """Deletes one quotation from the customer's list.  Refused if it is a won customer or another lead holds it."""
+    from django.db.models import ProtectedError
+    lead = get_object_or_404(Lead, pk=pk)
+    if not _may_touch(request.user, lead):
+        messages.error(request, "Only the lead's owner or a lead head can delete a quotation.")
+        return redirect("leads")
+    Quotation = _quotations()
+    quote = Quotation.objects.filter(pk=qid).first()
+    back = redirect(reverse("lead_link", args=[lead.pk]))
+    if quote is None:
+        messages.error(request, "That quotation was not found.")
+        return back
+    if quote.is_customer:
+        messages.error(request, "This quotation belongs to a customer who has already confirmed. It cannot be deleted here.")
+        return back
+    other = Lead.objects.filter(quotation_id=quote.pk).exclude(pk=lead.pk).first()
+    if other is not None:
+        messages.error(request, "This quotation belongs to the lead of %s, so it cannot be deleted from here." % other.customer_name)
+        return back
+    label = quote.offer_no or quote.pk
+    try:
+        quote.delete()
+    except ProtectedError:
+        messages.error(request, "Quotation %s is used elsewhere and cannot be deleted." % label)
+        return back
+    if lead.quotation_id == qid:
+        lead.quotation_id = None
+        lead.save(update_fields=["quotation_id"])
+    _lead_log(lead, request.user, "note", "deleted quotation %s" % label, alert=False)
+    messages.success(request, "Quotation %s deleted." % label)
+    return back
 
 
 @login_required

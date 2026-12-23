@@ -1,11 +1,11 @@
-"""Admin view / My view: a switch (top left of every page) for four directors.
+"""Admin view / My view: a switch (top left of every page) for the directors and Hudha.
 Admin view = they see everybody's leads and tasks, as before.  My view = only the leads and tasks that are theirs, like every other user sees.
 The choice is kept for the login session (it is My view when a director signs in); everybody else has no switch and nothing changes for them."""
 from urllib.parse import quote
 
 from django.shortcuts import redirect
 
-SWITCHERS = {"imran", "rijul", "fousan", "siraj", "riswan", "fidha"}       # username or first name, any capitals
+SWITCHERS = {"imran", "rijul", "fousan", "hudha", "siraj", "riswan", "fidha"}       # username or first name, any capitals
 PROJECT_PEOPLE = {"riswan", "fidha"}       # these two open on Admin view (all projects, to update them); My view = only their own projects
 
 

@@ -58,6 +58,7 @@ urlpatterns = [
     path("leads/from-quotation/<int:qid>/", leadlink.from_quotation, name="lead_from_quotation"),
     path("leads/<int:pk>/link/", leadlink.link, name="lead_link"),
     path("leads/<int:pk>/link/save/", leadlink.link_save, name="lead_link_save"),
+    path("leads/<int:pk>/link/<int:qid>/delete/", leadlink.delete_quotation, name="lead_quote_delete"),
     path("leads/<int:pk>/unlink/", leadlink.unlink, name="lead_unlink"),
     path("leads/<int:pk>/unvisit/", views.lead_unvisit, name="lead_unvisit"),
     path("leads/<int:pk>/edit/", views.lead_edit, name="lead_edit"),
