@@ -35,8 +35,17 @@ def _rows(qs, linked):
                     "made": getattr(q, "created_at", None), "kw": q.system_size, "price": sales.indian(q.final_quotation_price) if q.final_quotation_price else "",
                     "won": q.is_customer, "lead": linked.get(q.id), "system": q.get_system_type_display(), "dcr": q.get_panel_dcr_status_display(),
                     "inverter": q.inverter_make, "place": q.location, "nth": n, "of": len(same), "latest": len(same) > 1 and n == len(same),
-                    "panel": _panel_text(q), "inv": _inverter_text(q)})
+                    "panel": _panel_text(q), "inv": _inverter_text(q), "pdf": _pdf_url(q)})
     return out
+
+
+def _pdf_url(q):
+    """The quotation's PDF in our own page (Back and Share buttons); the quotation page if that cannot be made."""
+    try:
+        from quotations.filenames import pdf_filename
+        return reverse("quotation_pdf_view", args=[q.id, pdf_filename(q)])
+    except Exception:
+        return "/sales/quotation/%s/" % q.id
 
 
 def _panel_text(q):
